@@ -10,6 +10,7 @@ import type {
 import { tableParts, wrapText } from '../core/shared/layouts';
 import { BLANK } from '../core/shared/free-design';
 import { presetOutline } from '../core/shared/shape-outline';
+import { diagramGeometry } from '../core/shared/diagram-geometry';
 import { ChartPreview } from './ChartPreview';
 
 /** The picture's place in its box as SVG has it, from the shares cut off its left, top, right and bottom. */
@@ -98,8 +99,7 @@ function Text({ element }: { element: TextElement }) {
 }
 
 function SmartArt({ element: e }: { element: SmartArtElement }) {
-  const count = e.items.length;
-  if (!count) return null;
+  if (!e.items.length) return null;
   const item = (index: number, x: number, y: number, w: number, h: number) => (
     <g key={`item${index}`}>
       <rect x={x} y={y} width={w} height={h} rx="5" fill={e.fills?.[index] ?? e.accent} />
@@ -134,80 +134,21 @@ function SmartArt({ element: e }: { element: SmartArtElement }) {
       )}
     </g>
   );
-  if (e.layout === 'cycle') {
-    const radius = Math.min(e.w * 0.3, e.h * 0.32),
-      cx = e.x + e.w / 2,
-      cy = e.y + e.h / 2,
-      w = Math.min(150, e.w * 0.27),
-      h = 70;
-    const points = e.items.map((_, i) => ({
-      x: cx + Math.cos((i / count) * Math.PI * 2 - Math.PI / 2) * radius,
-      y: cy + Math.sin((i / count) * Math.PI * 2 - Math.PI / 2) * radius,
-    }));
-    return (
-      <g>
-        {points.map((p, i) => (
-          <line
-            key={`line${i}`}
-            x1={p.x}
-            y1={p.y}
-            x2={points[(i + 1) % count].x}
-            y2={points[(i + 1) % count].y}
-            stroke={e.accent}
-            strokeWidth="2"
-          />
-        ))}
-        {points.map((p, i) => item(i, p.x - w / 2, p.y - h / 2, w, h))}
-      </g>
-    );
-  }
-  if (e.layout === 'hierarchy') {
-    const rootW = Math.min(230, e.w * 0.38),
-      childW = Math.min(190, (e.w - 12 * (count - 2)) / Math.max(1, count - 1));
-    const topX = e.x + (e.w - rootW) / 2,
-      topY = e.y + 12,
-      childY = e.y + e.h * 0.55,
-      childH = Math.min(100, e.h * 0.38);
-    return (
-      <g>
-        <line x1={e.x + e.w / 2} y1={topY + 75} x2={e.x + e.w / 2} y2={childY - 20} stroke={e.accent} />
-        {e.items.slice(1).map((_, i) => {
-          const x = e.x + (e.w * (i + 0.5)) / (count - 1) - childW / 2;
-          return (
-            <g key={i}>
-              <path
-                d={`M${e.x + e.w / 2} ${childY - 20} H${x + childW / 2} V${childY}`}
-                fill="none"
-                stroke={e.accent}
-              />
-              {item(i + 1, x, childY, childW, childH)}
-            </g>
-          );
-        })}
-        {item(0, topX, topY, rootW, 75)}
-      </g>
-    );
-  }
-  const columns = e.layout === 'list' ? (count === 4 ? 2 : Math.min(count, 3)) : count;
-  const rows = Math.ceil(count / columns),
-    gap = e.layout === 'list' ? 18 : 25,
-    w = (e.w - gap * (columns - 1)) / columns,
-    h = Math.min(e.layout === 'list' ? 115 : 145, (e.h - gap * (rows - 1)) / rows),
-    startY = e.y + (e.h - (h * rows + gap * (rows - 1))) / 2;
+  const { boxes, links } = diagramGeometry(e);
   return (
     <g>
-      {e.items.map((_, i) => {
-        const x = e.x + (i % columns) * (w + gap),
-          y = startY + Math.floor(i / columns) * (h + gap);
+      {links.map(({ points, arrow }, i) => {
+        const [a, b] = points.slice(-2),
+          angle = Math.atan2(b.y - a.y, b.x - a.x),
+          head = (turn: number) => `${b.x - 8 * Math.cos(angle + turn)} ${b.y - 8 * Math.sin(angle + turn)}`;
         return (
-          <g key={i}>
-            {e.layout === 'process' && i < count - 1 && (
-              <path d={`M${x + w + 5} ${y + h / 2 - 5} l8 5 -8 5`} stroke={e.accent} strokeWidth="2" fill="none" />
-            )}
-            {item(i, x, y, w, h)}
+          <g key={`link${i}`} stroke={e.accent} strokeWidth="1.5" fill="none">
+            <polyline points={points.map(p => `${p.x},${p.y}`).join(' ')} />
+            {arrow && <path d={`M${head(0.6)} L${b.x} ${b.y} L${head(-0.6)}`} />}
           </g>
         );
       })}
+      {boxes.map(b => item(b.index, b.x, b.y, b.w, b.h))}
     </g>
   );
 }

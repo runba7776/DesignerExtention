@@ -69,14 +69,14 @@ export function themeTokens(theme: Theme): Record<(typeof colorTokens)[number], 
     white: '#FFFFFF',
   };
 }
-export function resolveColor(theme: Theme, value: string | undefined, fallback: string) {
+function resolveColor(theme: Theme, value: string | undefined, fallback: string) {
   if (!value) return fallback;
   if (value === 'none') return 'none';
   if (/^#[0-9a-f]{6}$/i.test(value)) return value.toUpperCase();
   return (themeTokens(theme) as Record<string, string>)[value] ?? fallback;
 }
 /** The slide's own background colour (a full-bleed design background or the theme's). */
-export function designBackground(theme: Theme, design: FreeDesign | undefined) {
+function designBackground(theme: Theme, design: FreeDesign | undefined) {
   return design?.background ? resolveColor(theme, design.background, theme.background) : theme.background;
 }
 export const isDarkColor = (color: string) => luminance(color) < 0.2;

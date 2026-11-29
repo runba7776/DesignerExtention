@@ -38,7 +38,7 @@ import { blankLabel } from './shared/blanks.js';
 const PHOTO_SIDES: unknown[] = ['left', 'right', 'top', 'bottom'];
 
 // Kept separate from orchestration so additional layout grammars can be registered centrally.
-export const SUPPORTED_LAYOUTS = listLayouts().map(entry => entry.id);
+const SUPPORTED_LAYOUTS = listLayouts().map(entry => entry.id);
 
 /** The browser placed the text at the size the AI wrote, so a limit a big number can reach leaves its unit far off
  * ("4.8" at 130px cut to 110, its "億円" where the browser put it). This one only holds a slip. */

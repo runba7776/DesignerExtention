@@ -119,7 +119,6 @@ export function listLayouts() {
     };
   });
 }
-export const layoutCatalog = listLayouts;
 
 /** Conservative line measurement shared by SVG preview and native PowerPoint. */
 /** A value that is only a decrease: △8.8%, ▲1,900億円, -3.2pt, −4兆3,390億円. */

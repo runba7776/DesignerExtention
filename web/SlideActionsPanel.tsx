@@ -42,7 +42,7 @@ const actions: { task: AssistTask; label: string; icon: string; busy: string; he
 ];
 
 /** Builds the PPTX of a one-slide result in this pane (no local renderer). */
-export async function slidePptxUrl(deck: Parameters<typeof compileDeck>[0]) {
+async function slidePptxUrl(deck: Parameters<typeof compileDeck>[0]) {
   const { deckToPptx } = await import('./hosted/pptx-renderer');
   const { blob } = await deckToPptx(deck);
   return URL.createObjectURL(blob);

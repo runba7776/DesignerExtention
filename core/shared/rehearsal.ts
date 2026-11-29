@@ -3,7 +3,7 @@ import type { DeckSpec, RehearsalPlan, RehearsalSlide, SlideSpec } from './contr
 export const REHEARSAL_LIMITS = { minMinutes: 1, maxMinutes: 180, slides: 60, characters: 60_000 };
 
 /** Visible text of a generated slide, in reading order, for timing and notes. */
-export function slideText(slide: SlideSpec) {
+function slideText(slide: SlideSpec) {
   return [
     slide.headline,
     slide.body,

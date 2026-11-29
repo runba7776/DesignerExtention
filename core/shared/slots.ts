@@ -92,7 +92,7 @@ export function slideContent(slide: SlideSpec): SlideContent {
 }
 
 /** Places of a designed slide that hold content, in reading order. */
-export function designSlots(slide: SlideSpec) {
+function designSlots(slide: SlideSpec) {
   const elements = slide.design?.elements ?? [];
   const indexed = elements.map((e, index) => ({ e, index }));
   return {

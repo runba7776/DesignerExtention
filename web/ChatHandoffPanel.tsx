@@ -24,7 +24,7 @@ const taskLabels: Record<ChatHandoff['task'], string> = {
 
 /** A reply copied from the chat: JSON (optionally in a ```json block). Our own
  * instruction starts with Japanese text, so it is never mistaken for a reply. */
-export function looksLikeReply(text: string) {
+function looksLikeReply(text: string) {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?\s*/i, '')

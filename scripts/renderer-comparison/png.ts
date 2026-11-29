@@ -135,8 +135,8 @@ export function encodePng(picture: Picture): Buffer {
 /** The share of pixels that clearly differ (any channel by more than threshold), and a picture of them: the native
  * slide faded to grey, with what only differs in red. */
 /** Colours of the difference picture: ink only the first picture (C#) has, ink only the second (TS) has. */
-export const ONLY_FIRST = [220, 30, 40] as const;
-export const ONLY_SECOND = [30, 100, 230] as const;
+const ONLY_FIRST = [220, 30, 40] as const;
+const ONLY_SECOND = [30, 100, 230] as const;
 
 /** Pixels that differ clearly, coloured by which picture has the darker (inked) pixel there, so a shifted text
  * shows as one red and one blue copy instead of two copies in the same red. The rest is a pale grey of the first

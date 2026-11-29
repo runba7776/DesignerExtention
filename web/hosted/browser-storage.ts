@@ -43,9 +43,6 @@ export async function initFileSystem() {
     database = undefined;
   }
 }
-export function storageAvailable() {
-  return !!database;
-}
 function persist(name: string, value: (Entry & { directory?: boolean }) | undefined) {
   const db = database;
   if (!db) return;
@@ -60,9 +57,6 @@ function persist(name: string, value: (Entry & { directory?: boolean }) | undefi
         tx.onabort = () => done();
       }),
   );
-}
-export function flushFileSystem() {
-  return writes;
 }
 
 function failure(code: string, name: string) {

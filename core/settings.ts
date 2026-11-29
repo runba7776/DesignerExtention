@@ -48,7 +48,7 @@ const chatHosts: Record<string, string[] | undefined> = {
   copilot: ['copilot.microsoft.com', 'm365.cloud.microsoft', 'copilot.cloud.microsoft'],
   other: undefined,
 };
-export function validateChatProjectUrl(service: string, value: unknown): string {
+function validateChatProjectUrl(service: string, value: unknown): string {
   let url: URL;
   try {
     url = new URL(String(value ?? '').trim());

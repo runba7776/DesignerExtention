@@ -5,5 +5,5 @@
     "esModuleInterop": true, "resolveJsonModule": true, "skipLibCheck": true,
     "noEmit": true, "types": ["node"]
   },
-  "include": ["core", "server", "web", "tests", "scripts", "vite.config.ts"]
+  "include": ["core", "server", "web", "tests", "scripts", "native/*.ts", "native/*.tsx", "vite.config.ts"]
 }
