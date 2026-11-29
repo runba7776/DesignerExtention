@@ -997,9 +997,21 @@ export function validateReview(
 ): {
   id: string;
   better?: boolean;
-  problems: { severity: 'high' | 'medium' | 'low'; what: string; fix: string; photo?: boolean; crop?: PhotoSide }[];
+  problems: {
+    severity: 'high' | 'medium' | 'low';
+    what: string;
+    fix: string;
+    photo?: boolean;
+    q?: string;
+    crop?: PhotoSide;
+  }[];
 }[] {
   const data = object(value, '点検の応答');
+  // New search words for a photo not to be used: two to five plain English words, as a place's own words are.
+  const words = (q: unknown) => {
+    const plain = typeof q === 'string' ? q.trim().replace(/\s+/g, ' ').toLowerCase() : '';
+    return /^[a-z]+( [a-z]+){1,4}$/.test(plain) && plain.length <= 60 ? plain : undefined;
+  };
   return array(data.pages, '点検したページ', ids.length + 2).flatMap((entry: unknown) => {
     if (!entry || typeof entry !== 'object' || !ids.includes((entry as any).id)) return [];
     const page = entry as Record<string, any>;
@@ -1011,7 +1023,7 @@ export function validateReview(
                 severity: p.severity,
                 what: p.what.trim().slice(0, 80),
                 fix: typeof p.fix === 'string' ? p.fix.trim().slice(0, 120) : '',
-                ...(p.photo === true ? { photo: true } : {}),
+                ...(p.photo === true ? { photo: true, ...(words(p.q) ? { q: words(p.q) } : {}) } : {}),
                 ...(PHOTO_SIDES.includes(p.crop) ? { crop: p.crop } : {}),
               },
             ]

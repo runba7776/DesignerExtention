@@ -156,6 +156,10 @@ async function fixture(
     blank?: boolean;
     drawn?: boolean;
     photo?: boolean;
+    /** Page 2's photo is of something else: a finding of its own, with the look's words for a new one. */
+    photoWords?: string;
+    /** Pages 2 and 3 have a photo found by "leaf". */
+    photos?: boolean;
     crop?: boolean;
     store?: ImageStore;
     /** What PowerPoint's check of the drawn text finds in each drawing (the first drawing first). */
@@ -194,7 +198,7 @@ async function fixture(
             exact: true,
             role: p.id === 'slide-1' ? 'body' : 'title',
           },
-          ...(options.crop && p.id !== 'slide-1'
+          ...((options.crop || options.photos) && p.id !== 'slide-1'
             ? [{ t: 'image', x: 500, y: 120, w: 300, h: 300, q: 'leaf', src: '0123456789abcdef.jpg', iw: 800, ih: 400 }]
             : []),
         ],
@@ -295,8 +299,20 @@ async function fixture(
                       severity: 'high',
                       what: '図に中身がない',
                       fix: '問いの点を置く',
-                      ...(options.photo ? { photo: true } : {}),
+                      ...(options.photo && !options.photoWords ? { photo: true } : {}),
                     },
+                    // A photo of something else, as its own finding, with the look's words for a new one.
+                    ...(options.photoWords
+                      ? [
+                          {
+                            severity: 'high',
+                            what: '写真が別の物',
+                            fix: '合う写真に替える',
+                            photo: true,
+                            q: options.photoWords,
+                          },
+                        ]
+                      : []),
                     { severity: 'low', what: '余白が偏る', fix: '左右をそろえる' },
                   ],
                 },
@@ -387,6 +403,68 @@ test('a photo the look says is not to be used is passed over: at the look, at th
     await g.dispose();
   }
   assert.match(reviewPrompt(), /"photo":true/);
+});
+
+test('the look is told the words each photo was found by; one not to be used is looked for by its new words', async () => {
+  const passed: string[] = [];
+  const store: ImageStore = {
+    file: () => undefined,
+    place: async () => 0,
+    passOver: async page => void passed.push((page as { id: string }).id),
+  };
+  const words = (session: { variants: { deck: { slides: any[] } }[] }, index: number) =>
+    session.variants[0].deck.slides[index].design.elements.find((e: { t: string }) => e.t === 'image').q;
+  // A local model's look: nothing is made again, so the page keeps its photo place with the new words.
+  const f = await fixture(
+    { provider: 'local', model: 'mock' },
+    { photos: true, photoWords: ' Desk  Notebook laptop ', store },
+  );
+  try {
+    const session = await f.engine.create({ prompt: '3枚' }, []);
+    await f.engine.generate(session.id);
+    const polished = await f.engine.polish(session.id);
+    assert.deepEqual(
+      JSON.parse(f.reviews[0].content).request.pages.map((p: { photos?: string[] }) => p.photos),
+      [undefined, ['leaf'], ['leaf']],
+    );
+    assert.deepEqual(passed, ['slide-2']);
+    assert.equal(words(polished, 1), 'desk notebook laptop', 'the same words would find the same kind of picture');
+    assert.equal(words(polished, 2), 'leaf', 'a page whose photo was not flagged keeps its words');
+  } finally {
+    await f.dispose();
+  }
+  // A monthly plan's page made again for its other high problem: the maker is given the new words.
+  const g = await fixture({}, { photos: true, photoWords: 'desk notebook laptop', store, drawn: true });
+  try {
+    const session = await g.engine.create({ prompt: '3枚', cloudConsent: true }, []);
+    await g.engine.generate(session.id);
+    await g.engine.polish(session.id);
+    assert.match(g.redos[0].repair.detail, /写真の検索語は「desk notebook laptop」にします/);
+  } finally {
+    await g.dispose();
+  }
+  assert.match(reviewPrompt(), /"q"/);
+});
+
+test('new words for a photo are kept only with a photo not to be used, as two to five plain English words', () => {
+  const problems = (list: Record<string, unknown>[]) =>
+    validateReview({ pages: [{ id: 'slide-2', problems: list }] }, ['slide-2'])[0].problems.map(p => p.q);
+  assert.deepEqual(
+    problems([
+      { severity: 'high', what: '別の物', photo: true, q: 'Desk notebook  laptop' },
+      { severity: 'high', what: '写真なし', q: 'desk laptop' },
+      { severity: 'high', what: '一語', photo: true, q: 'desk' },
+    ]),
+    ['desk notebook laptop', undefined, undefined],
+  );
+  assert.deepEqual(
+    problems([
+      { severity: 'high', what: '日本語', photo: true, q: '机 ノート' },
+      { severity: 'high', what: '記号', photo: true, q: 'desk "laptop"' },
+      { severity: 'high', what: '長い', photo: true, q: 'one two three four five six' },
+    ]),
+    [undefined, undefined, undefined],
+  );
 });
 
 test('a photo cut in the wrong place is moved by the app with no call to the AI, when it is cut along that side', async () => {

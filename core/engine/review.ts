@@ -86,11 +86,22 @@ function badText(slides: SlideSpec[], issues: LayoutIssue[] = []) {
 const renderIssues = (variant: DeckVariant) => variant.render?.issues;
 /** A finding of the look that is the app's to act on without making the page again (a photo it replaces). */
 const photoOnly = (hint: ReviewHint) => (hint as ReviewHint & { photo?: boolean }).photo === true;
+/** The look's words for a new photo, with a finding that its photo is not to be used. */
+const newPhotoWords = (hint: ReviewHint) => (hint as ReviewHint & { q?: string }).q;
 /** A finding about a place the user fills in (［実施日］) is not acted on: the place is the user's to fill. */
 const BLANK = /［|未記入|記入欄/;
+/** The photos of a page. */
+const photosOf = (slide: SlideSpec) => (slide.design?.elements ?? []).flatMap(e => (e.t === 'image' ? [e] : []));
+/** A page as the look is told of it: with the words its photos were found by, for new ones if they are not to be
+ * used (the same words find the same kind of picture). */
+const lookedAt = (slide: SlideSpec) => {
+  const photos = photosOf(slide).map(e => e.q);
+  return { id: slide.id, title: slide.title, ...(photos.length ? { photos } : {}) };
+};
+
 /** The one photo of a page, when its cut can move towards the side (it is cut along that side). */
 function photoToMove(slide: SlideSpec, side: PhotoSide) {
-  const photos = (slide.design?.elements ?? []).flatMap(e => (e.t === 'image' ? [e] : [])),
+  const photos = photosOf(slide),
     [photo] = photos;
   if (photos.length !== 1 || !photo.iw || !photo.ih) return undefined;
   const moved = coverCrop(photo.iw, photo.ih, photo.w, photo.h, side);
@@ -134,7 +145,7 @@ export class ReviewService {
           await this.engine.ai.complete(
             state,
             'review',
-            { pages: batch.map(s => ({ id: s.id, title: s.title })), ...(look.final ? { final: true } : {}) },
+            { pages: batch.map(lookedAt), ...(look.final ? { final: true } : {}) },
             REVIEW_OUTPUT_TOKENS,
             undefined,
             batch.map(s => look.shots[s.id]),
@@ -190,7 +201,12 @@ export class ReviewService {
               outline,
               slides,
               [id],
-              found.map(h => `${id}：${h.what}。${h.fix}`).join(' '),
+              found
+                .map(
+                  h =>
+                    `${id}：${h.what}。${h.fix}${newPhotoWords(h) ? `（写真の検索語は「${newPhotoWords(h)}」にします）` : ''}`,
+                )
+                .join(' '),
               compact,
               true,
               seen,
@@ -201,10 +217,18 @@ export class ReviewService {
     }
     return { checked, hints, severe, replaced, unresolved, photos, crops };
   }
-  /** The photos of a page the look said are not to be used: the next placing takes others, whatever the AI writes. */
-  private async passOverPhotos(slide: SlideSpec, problems: { photo?: boolean }[]) {
-    if (!problems.some(p => p.photo)) return false;
-    await this.engine.options.images?.passOver(slide);
+  /** The photos of a page the look said are not to be used: the next placing takes others, whatever the AI writes.
+   * A page's one photo is looked for again by the look's own words when it gave them: by the same words, the next
+   * picture was of the same wrong kind ("office table documents laptop" found a periodic table, then the same table
+   * in another language; a passed-over micrograph came back at another magnification, 2026-11-29). */
+  private async passOverPhotos(slide: SlideSpec, problems: { photo?: boolean; q?: string }[]) {
+    const rejected = problems.filter(p => p.photo);
+    if (!rejected.length) return false;
+    const images = this.engine.options.images;
+    await images?.passOver(slide);
+    const words = rejected.find(p => p.q)?.q,
+      photos = photosOf(slide);
+    if (images && words && photos.length === 1) photos[0].q = words;
     return true;
   }
   /** Makes the given pages again with the finding from the look at them. seen: the one page's HTML and its picture
@@ -315,8 +339,7 @@ export class ReviewService {
             'review',
             {
               pages: batch.map(p => ({
-                id: p.slide.id,
-                title: p.slide.title,
+                ...lookedAt(p.slide),
                 ...(compare && p.asked ? { asked: p.asked } : {}),
               })),
               ...(compare ? { compare: true } : {}),
@@ -613,7 +636,7 @@ export class ReviewService {
           await this.engine.ai.complete(
             state,
             'review',
-            { pages: [{ id: slide.id, title: slide.title }], focus: true, final: true },
+            { pages: [lookedAt(slide)], focus: true, final: true },
             REVIEW_OUTPUT_TOKENS,
             undefined,
             [image],
