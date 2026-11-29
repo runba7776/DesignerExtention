@@ -11,6 +11,7 @@ import type {
 } from '../../core/shared/contracts';
 import { compileDeck } from '../../core/shared/layouts';
 import { TEMPLATE_THEME_ID } from '../../core/shared/themes';
+import { diagramGeometry } from '../../core/shared/diagram-geometry';
 import { assertTextFits } from '../../core/text-fit';
 
 /** Browser PPTX writer for the no-install build. It draws the same compiled
@@ -239,8 +240,7 @@ function addChart(pptx: Pptx, slide: Slide, e: ChartElement, font: string, ink: 
 /** SmartArt is not writable from the browser; diagrams use editable shapes laid
  * out like the preview (process/list grid, cycle, hierarchy). */
 function addDiagram(pptx: Pptx, slide: Slide, e: SmartArtElement, font: string) {
-  const count = e.items.length;
-  if (!count) return;
+  if (!e.items.length) return;
   const box = (index: number, x: number, y: number, w: number, h: number) => {
     slide.addShape(pptx.ShapeType.roundRect, {
       x: inch(x),
@@ -283,57 +283,13 @@ function addDiagram(pptx: Pptx, slide: Slide, e: SmartArtElement, font: string) 
       flipV: y2 < y1,
       line: { color: hex(e.accent), width: 1.5, ...(arrow ? { endArrowType: 'triangle' } : {}) },
     });
-  if (e.layout === 'cycle') {
-    const radius = Math.min(e.w * 0.3, e.h * 0.32),
-      cx = e.x + e.w / 2,
-      cy = e.y + e.h / 2,
-      w = Math.min(150, e.w * 0.27),
-      h = 70;
-    const points = e.items.map((_, i) => ({
-      x: cx + Math.cos((i / count) * Math.PI * 2 - Math.PI / 2) * radius,
-      y: cy + Math.sin((i / count) * Math.PI * 2 - Math.PI / 2) * radius,
-    }));
-    points.forEach((p, i) => {
-      const q = points[(i + 1) % count];
-      if (count > 1) connector(p.x, p.y, q.x, q.y, true);
+  const { boxes, links } = diagramGeometry(e);
+  for (const { points, arrow } of links)
+    points.slice(1).forEach((q, i) => {
+      const p = points[i];
+      connector(p.x, p.y, q.x, q.y, arrow && i === points.length - 2);
     });
-    points.forEach((p, i) => box(i, p.x - w / 2, p.y - h / 2, w, h));
-    return;
-  }
-  if (e.layout === 'hierarchy') {
-    const rootW = Math.min(230, e.w * 0.38),
-      childW = Math.min(190, (e.w - 12 * (count - 2)) / Math.max(1, count - 1));
-    const topX = e.x + (e.w - rootW) / 2,
-      topY = e.y + 12,
-      childY = e.y + e.h * 0.55,
-      childH = Math.min(100, e.h * 0.38);
-    if (count > 1) connector(e.x + e.w / 2, topY + 75, e.x + e.w / 2, childY - 20);
-    e.items.slice(1).forEach((_, i) => {
-      const x = e.x + (e.w * (i + 0.5)) / (count - 1) - childW / 2;
-      connector(
-        Math.min(e.x + e.w / 2, x + childW / 2),
-        childY - 20,
-        Math.max(e.x + e.w / 2, x + childW / 2),
-        childY - 20,
-      );
-      connector(x + childW / 2, childY - 20, x + childW / 2, childY);
-      box(i + 1, x, childY, childW, childH);
-    });
-    box(0, topX, topY, rootW, 75);
-    return;
-  }
-  const columns = e.layout === 'list' ? (count === 4 ? 2 : Math.min(count, 3)) : count,
-    rows = Math.ceil(count / columns),
-    gap = e.layout === 'list' ? 18 : 25;
-  const w = (e.w - gap * (columns - 1)) / columns,
-    h = Math.min(e.layout === 'list' ? 115 : 145, (e.h - gap * (rows - 1)) / rows),
-    startY = e.y + (e.h - (h * rows + gap * (rows - 1))) / 2;
-  e.items.forEach((_, i) => {
-    const x = e.x + (i % columns) * (w + gap),
-      y = startY + Math.floor(i / columns) * (h + gap);
-    if (e.layout === 'process' && i < count - 1) connector(x + w + 3, y + h / 2, x + w + gap - 3, y + h / 2, true);
-    box(i, x, y, w, h);
-  });
+  for (const b of boxes) box(b.index, b.x, b.y, b.w, b.h);
 }
 
 function addElement(pptx: Pptx, slide: Slide, e: SceneElement, doc: RenderDocument, label?: TextElement) {

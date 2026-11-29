@@ -32,7 +32,7 @@ function visible(scene: SceneSlide) {
       .join('\n'),
   );
 }
-export function inspectSlide(deck: DeckSpec, slide: SlideSpec) {
+function inspectSlide(deck: DeckSpec, slide: SlideSpec) {
   return compileDeck({ ...deck, slides: [slide] }).slides[0];
 }
 export function fittingLayouts(deck: DeckSpec, slide: SlideSpec, includeOverflow = false) {

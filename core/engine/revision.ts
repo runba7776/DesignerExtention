@@ -5,6 +5,7 @@ import { DEMO_WARNING } from '../demo.js';
 import { repairReason } from '../repair-policy.js';
 import { improveTextFit } from '../shared/layout-selection.js';
 import { designTexts } from '../shared/free-design.js';
+import { canonicalNumber, numbersIn } from '../shared/numbers.js';
 import type { SessionEngine } from '../engine.js';
 import type { RevisionDraft, ChatDraft, SessionState } from './session-state.js';
 import { SESSION_CALL_LIMIT } from './session-state.js';
@@ -229,35 +230,6 @@ export class RevisionService {
     // Compare exact decimal values without rounding or unit conversion. A
     // percentage label may back a numeric chart value only with its original
     // unit retained by the author; this check does not prove unit semantics.
-    const canonical = (token: string) => {
-      const normalized = token
-        .normalize('NFKC')
-        .replace(/,/g, '')
-        .replace(/[−△]/g, '-')
-        .replace(/^\+/, '')
-        .replace(/%$/, '');
-      const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(normalized);
-      if (!match) return normalized;
-      const exponent = Number(match[4] ?? 0);
-      if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 1000) return normalized;
-      const digits = match[2] + (match[3] ?? ''),
-        point = match[2].length + exponent;
-      const expanded =
-        point <= 0
-          ? '0.' + '0'.repeat(-point) + digits
-          : point >= digits.length
-            ? digits + '0'.repeat(point - digits.length)
-            : digits.slice(0, point) + '.' + digits.slice(point);
-      const [integer, fraction = ''] = expanded.split('.'),
-        whole = integer.replace(/^0+(?=\d)/, ''),
-        tail = fraction.replace(/0+$/, '');
-      const value = whole + (tail ? '.' + tail : '');
-      return (match[1] && value !== '0' ? '-' : '') + value;
-    };
-    const numbers = (text: string) =>
-      Array.from(
-        text.normalize('NFKC').match(/[+−△-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+−-]?\d+)?%?/g) ?? [],
-      ).map(canonical);
     const existingText = [
       old.title,
       old.headline,
@@ -280,18 +252,19 @@ export class RevisionService {
         (c): c is NonNullable<SlideSpec['chart']> => !!c,
       );
     const allowed = new Set([
-      ...numbers(instruction + ' ' + existingText),
-      ...chartsOf(old).flatMap(c => c.series.flatMap(s => s.values.map(v => canonical(String(v))))),
+      ...numbersIn(instruction + ' ' + existingText),
+      ...chartsOf(old).flatMap(c => c.series.flatMap(s => s.values.map(v => canonicalNumber(String(v))))),
     ]);
     for (const source of revised.sources) {
       const document = state.documents.find(d => d.id === source.documentId);
       const unit = document?.sources.find(u => u.locator === source.locator);
-      for (const value of numbers(unit?.text ?? '')) allowed.add(value);
+      for (const value of numbersIn(unit?.text ?? '')) allowed.add(value);
     }
     const newValues = [
-      ...chartsOf(revised).flatMap(c => c.series.flatMap(s => s.values.map(v => canonical(String(v))))),
-      ...revised.items.flatMap(i => numbers(i.value ?? '')),
-      ...(revised.design?.elements.flatMap(e => (e.t === 'text' && e.role === 'number' ? numbers(e.text) : [])) ?? []),
+      ...chartsOf(revised).flatMap(c => c.series.flatMap(s => s.values.map(v => canonicalNumber(String(v))))),
+      ...revised.items.flatMap(i => numbersIn(i.value ?? '')),
+      ...(revised.design?.elements.flatMap(e => (e.t === 'text' && e.role === 'number' ? numbersIn(e.text) : [])) ??
+        []),
     ];
     if (newValues.some(v => !allowed.has(v)))
       throw new AppError(

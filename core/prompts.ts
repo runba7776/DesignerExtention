@@ -33,7 +33,7 @@ const layoutDetails = (ids?: string[]) =>
   listLayouts()
     .filter(l => !ids || ids.includes(l.id))
     .map(({ references: _references, description: _description, ...l }) => l);
-export const AI_KIT_FILE = 'Designer-Extension-AI-catalog.md';
+const AI_KIT_FILE = 'Designer-Extension-AI-catalog.md';
 
 function layoutSection(task: ModelTask, candidateIds: string[] | undefined, options: PromptOptions) {
   return JSON.stringify(

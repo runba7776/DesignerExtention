@@ -13,7 +13,7 @@ export interface DeckBlank {
 }
 
 /** Every text of a slide the reader sees (not the notes). */
-export function visibleTexts(slide: SlideSpec): string[] {
+function visibleTexts(slide: SlideSpec): string[] {
   return [
     slide.title,
     slide.headline,
@@ -27,7 +27,7 @@ export function visibleTexts(slide: SlideSpec): string[] {
     ...designTexts(slide),
   ].filter((v): v is string => typeof v === 'string' && !!v);
 }
-export function blanksIn(text: string) {
+function blanksIn(text: string) {
   return [...text.matchAll(BLANK)].map(m => blankLabel(m[1])).filter(Boolean);
 }
 /** The blanks left in a deck, in the order they first appear, with the pages (1-based) that show them. */

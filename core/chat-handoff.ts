@@ -5,7 +5,7 @@ import { parseJsonResponse } from './providers.js';
 import { repairInstruction } from './repair-policy.js';
 import { systemPrompt, type ModelTask } from './prompts.js';
 
-export const CHAT_RESPONSE_CHARACTERS = 500_000;
+const CHAT_RESPONSE_CHARACTERS = 500_000;
 export const CHAT_RESPONSE_BYTES = 800_000;
 const serviceUrls: Partial<Record<ChatService, string>> = {
   chatgpt: 'https://chatgpt.com/',

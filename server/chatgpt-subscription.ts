@@ -936,7 +936,7 @@ export async function readCompletion(response: Response): Promise<Completion> {
   }
 }
 const nonnegative = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
-export async function openOfficialBrowser(url: string) {
+async function openOfficialBrowser(url: string) {
   const parsed = new URL(url);
   if (parsed.origin !== ISSUER) throw new AppError(400, '公式ログイン先以外は開けません。');
   if (process.platform !== 'win32') throw new AppError(400, 'Windowsの既定ブラウザーでログインしてください。');

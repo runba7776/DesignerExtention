@@ -47,7 +47,7 @@ export const chartCatalog: Record<ChartType, { name: string; use: string; avoid:
 export const isShareChart = (type: ChartType) => type === 'pie' || type === 'doughnut';
 export const isStackedChart = (type: ChartType) => type === 'stackedBar' || type === 'stackedColumn';
 /** Start + changes must reach the end total (rounding of the source allowed). */
-export function waterfallProblem(chart: ChartSpec): string | undefined {
+function waterfallProblem(chart: ChartSpec): string | undefined {
   const values = chart.series[0]?.values ?? [];
   if (chart.series.length !== 1 || values.length < 3) return '滝グラフは起点・1つ以上の増減・終点の1系列が必要です。';
   const start = values[0],

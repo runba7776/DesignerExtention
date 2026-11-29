@@ -25,7 +25,7 @@ export function darkPalette(palette?: { background: string }) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
 }
 
-export const chatServiceNames: Record<string, string> = {
+const chatServiceNames: Record<string, string> = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   gemini: 'Gemini',

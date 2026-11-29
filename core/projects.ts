@@ -36,7 +36,7 @@ const fontName = (value: unknown, label: string, optional: boolean) => {
   return value.trim();
 };
 /** Company template = palette and font names only. No slide text, images or masters. */
-export function validateTemplate(value: unknown): TemplateTheme {
+function validateTemplate(value: unknown): TemplateTheme {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new AppError(400, 'テンプレートの形式が正しくありません。', 'INVALID_TEMPLATE');
   const data = value as Record<string, any>,

@@ -14,7 +14,7 @@ import type { HtmlLayout, HtmlPageLayout } from '../core/hosts.js';
 /** Removes anything that could run code or load from outside; url() stays only as a reference
  * inside the page (an SVG arrowhead, a gradient). The page also has a CSP that blocks scripts
  * and network access, and script execution is disabled. */
-export function sanitizeHtml(html: string) {
+function sanitizeHtml(html: string) {
   return html
     .replace(
       /<\s*(script|iframe|object|embed|form|textarea|select|video|audio|foreignObject|noscript|template|title|head)\b[\s\S]*?<\/\s*\1\s*>/gi,
@@ -53,7 +53,7 @@ section.slide *::before,section.slide *::after{content:none!important}</style></
 
 /** Runs inside the page (scripts of the page itself are disabled). Reads the browser's
  * layout of <section class="slide"> and returns free-design elements. */
-export const CONVERT_SCRIPT = String.raw`(function(){
+const CONVERT_SCRIPT = String.raw`(function(){
   const round=v=>Math.round(v*10)/10;
   const color=value=>{const m=/rgba?\(([^)]+)\)/.exec(value||'');if(!m)return {hex:null,a:0};const p=m[1].split(/[\s,/]+/).filter(Boolean).map(Number),a=p.length>3?p[3]:1;return {hex:'#'+p.slice(0,3).map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('').toUpperCase(),a};};
   const firstGradientColor=image=>{const m=/rgba?\([^)]+\)/.exec(image||'');return m?color(m[0]):{hex:null,a:0};};
