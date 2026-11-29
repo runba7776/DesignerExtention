@@ -20,7 +20,7 @@
     "format:check": "prettier --check \"core/**/*.ts\" \"server/**/*.ts\" \"web/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,ts}\" \"vite*.config.ts\""
   },
   "dependencies": {
-    "@anthropic-ai/claude-code": "^2.1.329",
+    "@anthropic-ai/claude-code": "^2.1.332",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "jose": "^6.2.18",
@@ -44,7 +44,7 @@
     "@types/react-dom": "^18.3.7",
     "prettier": "3.10.1",
     "typescript": "^5.9.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "overrides": {
     "exceljs": {
