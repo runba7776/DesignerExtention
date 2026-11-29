@@ -16,7 +16,7 @@
 | 動くところを見たい | [サンプルを再生](https://runba7776.github.io/DesignerExtention/?sample=1)（入力もログインも不要。AIを呼ばず、実際に作った記録を再生します） |
 | できた資料を見たい | [サンプルのPPTX](portfolio/Designer-Extension-sample.pptx) |
 | 背景・こだわり・要件・構成・非機能・判断 | [設計書](docs/system-design.md) |
-| PowerPointに入れたい | [インストール不要版](docs/no-install.md)、Windowsで全機能を使うなら `Setup-DesignerExtension.cmd` |
+| PowerPointに入れたい | [インストール不要のお試し版](docs/no-install.md)、Windowsで全機能を使うなら `Setup-DesignerExtension.cmd` |
 | 機能と操作の詳細 | [製品ガイド](docs/product-guide.md) |
 
 ## 試してもらうとき
@@ -29,6 +29,8 @@
 | 2. 自分の資料で作る | [公開ページ](https://runba7776.github.io/DesignerExtention/)で「AIチャットに貼り付ける」を選び、指示をふだん使うAIチャットに貼って、返答を取り込む | ブラウザーとAIチャット。APIキーは要らない |
 | 3. PowerPointの中で使う | 公開ページから `manifest.xml` を保存して、PowerPointに読み込む（[手順](docs/no-install.md)） | PowerPoint。Web版への読み込みは未確認 |
 | 4. 全機能を使う（月額版のClaude・ChatGPTでの自動作成など） | このリポジトリを取得して `Setup-DesignerExtension.cmd` を実行する | Windows、デスクトップ版PowerPoint、Node.js 22以降 |
+
+1〜3はインストール不要のお試し版です。お試し版は今ある機能のまま保ち、新しい機能と品質の改善は4のインストール版にだけ入れます。AIがHTMLで自由にデザインする作り方、作成後にページを画像で見直して作り直す機能、文字の重なり・はみ出しの点検は、インストール版だけで使えます。
 
 まず1のリンクを送るのが確実です。ページを開けない環境には、[紹介のPDF](portfolio/Designer-Extension-portfolio.pdf)と[サンプルのPPTX](portfolio/Designer-Extension-sample.pptx)をファイルで渡せます。
 
@@ -62,6 +64,8 @@ npm test               # 1ファイルずつ順に流します（約2分）
 npm run build:hosted   # インストール不要版（dist/hosted）
 npm run serve:hosted   # https://localhost:4320/ で公開時と同じ状態を確認
 ```
+
+新しい機能と見た目の改善は、インストール版（`server/`・`native/`）に入れます。インストール不要版（`web/hosted/`）はお試し版として機能の追加を止めており、変更は動き続けるための修正にとどめます（[判断の記録](docs/system-design.md#5-判断の記録)）。
 
 変更はPRで入れ、GitHub Actionsが型検査・書式検査・テストとCodeQLの静的解析を行います。mainに入り、型検査・書式検査・テストが通ったときだけ、インストール不要版と紹介サイトを公開します（CodeQLは別に走り、公開の条件には入れていません）。依存パッケージとActionsの更新は、Dependabotが週1回提案します。
 

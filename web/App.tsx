@@ -1513,6 +1513,19 @@ export default function App() {
             </p>
           </div>
         )}
+        {__HOSTED__ && !session && (
+          <p className="trial-note" role="note">
+            お試し版です。新しい機能と品質の改善は、Windowsのインストール版に入れています。AIがHTMLで自由にデザインする作り方、作成後にページを画像で見直して作り直す機能、文字の重なりの点検は、インストール版だけで使えます。
+            <a
+              className="text-link"
+              href="https://github.com/runba7776/DesignerExtention#試してもらうとき"
+              target="_blank"
+              rel="noreferrer"
+            >
+              インストール版について
+            </a>
+          </p>
+        )}
         {!session ? (
           <Intro />
         ) : (
