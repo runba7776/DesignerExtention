@@ -10,7 +10,6 @@ import { makingMethod, makingNames, routeOf } from '../core/shared/route';
 import { chatServices } from './ChatHandoffPanel';
 import { SubscriptionConnectionPanel } from './SubscriptionConnectionPanel';
 import { inWebPowerPoint } from './office';
-import { AiSetupDialog, type AiKit } from './AiSetupDialog';
 
 /** The settings with another processing place, keeping what the user set for each place before (the model of
  * the monthly service, the local LLM's model and endpoint, the chat service). */
@@ -42,34 +41,18 @@ export function SettingsDialog({
   activeSession,
   onClose,
   onSaved,
-  onChanged,
-  initialSetup = false,
 }: {
   settings: Settings;
   template?: TemplateTheme;
   activeSession: boolean;
   onClose: () => void;
   onSaved: (value: Settings) => void;
-  onChanged?: (value: Settings) => void;
-  initialSetup?: boolean;
 }) {
   const [draft, setDraft] = useState<Settings>({
     ...settings,
     provider: __HOSTED__ && settings.provider === 'subscription' ? 'chat' : settings.provider,
   });
   const templateTheme = template ? templateToTheme(template) : undefined;
-  const [setupOpen, setSetupOpen] = useState(initialSetup);
-  const [kitVersion, setKitVersion] = useState<string>();
-  useEffect(() => {
-    const controller = new AbortController();
-    api<AiKit>('/ai-kit', { signal: controller.signal })
-      .then(kit => setKitVersion(kit.version))
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
-  const chatService = draft.chatService ?? 'chatgpt',
-    chatLink = draft.chatProjects?.[chatService];
-  const linkState = !chatLink ? 'none' : kitVersion && chatLink.kitVersion !== kitVersion ? 'stale' : 'ready';
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const provider = (value: ProviderKind) => setDraft(previous => withProvider(previous, value));
@@ -86,18 +69,6 @@ export function SettingsDialog({
       setSaving(false);
     }
   }
-  if (setupOpen)
-    return (
-      <AiSetupDialog
-        service={chatService}
-        settings={{ ...settings, ...draft }}
-        onSaved={value => {
-          setDraft(previous => ({ ...previous, chatProjects: value.chatProjects }));
-          onChanged?.(value);
-        }}
-        onClose={() => (initialSetup ? onClose() : setSetupOpen(false))}
-      />
-    );
   const making = makingMethod({ provider: draft.provider, designMode: draft.designMode, canReadHtml: !__HOSTED__ });
   return (
     <Modal
@@ -192,58 +163,9 @@ export function SettingsDialog({
             </select>
             <small>
               Claude
-              Design等で、指定したJSON形式の返答を作成できる場合は「その他のAI」を選べます。作成済みの画像やPPTXを直接反映する連携ではありません。Claude
-              Desktopは追加設定で、指示の取得・返答の取り込みを自動化できます。
+              Design等で、指定したJSON形式の返答を作成できる場合は「その他のAI」を選べます。作成済みの画像やPPTXを直接反映する連携ではありません。
             </small>
           </label>
-          <div className={`ai-project-status ${linkState}`}>
-            <div>
-              <strong>AI用プロジェクト（推奨）</strong>
-              <span>
-                {linkState === 'ready'
-                  ? `準備済み：指示が短くなり、「${chatServices[chatService].name}を開く」でプロジェクトが開きます。`
-                  : linkState === 'stale'
-                    ? '説明の版が古くなっています。貼り直すまでは完全版の指示を使います。'
-                    : `${chatServices[chatService].name}にプロジェクトを1回作ると、毎回の指示が短くなり、長い資料でも上限にかかりにくくなります。`}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="button secondary small"
-              disabled={saving}
-              onClick={() => setSetupOpen(true)}
-            >
-              {linkState === 'none' ? 'AIの準備を始める' : 'AIの準備を開く'}
-            </button>
-          </div>
-          <label className="field">
-            <span>AIの開き方</span>
-            <select
-              value={draft.chatOpenIn ?? 'browser'}
-              disabled={saving}
-              onChange={event => setDraft({ ...draft, chatOpenIn: event.target.value as Settings['chatOpenIn'] })}
-            >
-              <option value="browser">ブラウザーで開く（ログイン済みの画面）</option>
-              <option value="app">デスクトップアプリで開く（Claude Desktop）</option>
-            </select>
-            <small>
-              アプリで開けるのはClaude
-              Desktopです。ChatGPTなどはブラウザーで開きます。アプリが開かないときは連携画面の「ブラウザーで開く」を使えます。
-            </small>
-          </label>
-          {!__HOSTED__ && draft.chatService === 'claude' && (
-            <details className="connector-help">
-              <summary>Claude Desktopで直接連携する</summary>
-              <p>
-                Claude
-                Desktopの設定に接続用の設定を追加すると、指示の取得・返答の取り込みをClaudeから操作できます。月額版の利用枠が適用され、資料はClaudeのクラウドに渡ります。設定はご自身で追加してください。
-              </p>
-              <a className="button secondary small" href="/api/chat-connector-config" download>
-                接続用の設定をダウンロード
-              </a>
-              <small>このPCのClaude Desktop用です。ほかのAIチャットにはコピー・貼り付け方式を使います。</small>
-            </details>
-          )}
         </>
       )}
       {draft.provider === 'local' && (

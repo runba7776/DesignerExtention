@@ -565,7 +565,6 @@ export class AssistService {
     const handoff = prepareChatHandoff({
       task: item.task,
       service,
-      serviceUrl: current.chatProjects?.[service]?.url,
       system: assistPrompt(item.task),
       content: {
         ...item.content,

@@ -171,22 +171,6 @@ export async function createApp(options: AppOptions) {
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.sendFile(file);
   });
-  app.get('/api/chat-connector-config', (_req, res) => {
-    const projectRoot = path.resolve(options.webRoot, '..', '..');
-    res.attachment('Designer-Extension-Claude-Desktop.json').json({
-      mcpServers: {
-        'designer-extension': {
-          command: process.execPath,
-          args: [
-            path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
-            path.join(projectRoot, 'server', 'mcp.ts'),
-          ],
-          env: { DESIGNER_CONNECTOR_DATA_DIR: options.dataDir },
-        },
-      },
-    });
-  });
-
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: DOCUMENT_LIMITS.bytes, files: DOCUMENT_LIMITS.files, fields: 0, parts: DOCUMENT_LIMITS.files },

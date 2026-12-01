@@ -39,7 +39,6 @@ test('free-design instructions carry no design preference: no themes, fonts, cha
   for (const prompt of [
     freeSystemPrompt('plan'),
     freeSystemPrompt('generate'),
-    freeSystemPrompt('plan', { mode: 'project', kitFile: 'kit.md', kitVersion: '1' }),
   ]) {
     for (const theme of themeCatalog())
       assert.ok(!prompt.includes(theme.description), `no theme description: ${theme.id}`);

@@ -267,18 +267,6 @@ export class LibraryService {
     const state = this.engine.state(id);
     return { session: state.session, documents: state.documents.map(documentSummary), mode: state.settings.mode };
   }
-  listChatTasks() {
-    return {
-      sessions: [...this.engine.states.values()]
-        .filter(s => routeOf(s.settings.provider).drive === 'handoff')
-        .map(s => ({
-          id: s.session.id,
-          title: s.session.outline?.title ?? '作成中の資料',
-          phase: s.session.phase,
-          ...(s.session.chatHandoff ? { task: s.session.chatHandoff.task } : {}),
-        })),
-    };
-  }
   delete(id: string) {
     this.engine.states.delete(id);
   }

@@ -2,7 +2,6 @@ import type { SubscriptionService } from './shared/contracts.js';
 import { APP_VERSION } from './shared/contracts.js';
 import { DOCUMENT_LIMITS, type ParsedDocument } from './document-model.js';
 import { AppError } from './errors.js';
-import { aiKit } from './prompts.js';
 import type { SessionEngine } from './engine.js';
 import type { SettingsStore } from './settings.js';
 import type { ProjectStore } from './projects.js';
@@ -151,7 +150,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       path: '/subscriptions/:service/disconnect',
       handler: ({ params }) => subscriptions().disconnect(subscriptionService(params.service)),
     },
-    { method: 'GET', path: '/chat-tasks', handler: () => engine.listChatTasks() },
     {
       method: 'DELETE',
       path: '/documents/:id',
@@ -278,8 +276,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       path: '/sessions/:id/chat-response',
       handler: ({ params, body }) => engine.chatResponse(params.id, body ?? {}),
     },
-    { method: 'POST', path: '/sessions/:id/chat-full', handler: ({ params }) => engine.useFullInstruction(params.id) },
-    { method: 'GET', path: '/ai-kit', handler: () => aiKit() },
     { method: 'POST', path: '/sessions/:id/chat-cancel', handler: ({ params }) => engine.cancelChat(params.id) },
     { method: 'POST', path: '/sessions/:id/variants', handler: ({ params }) => engine.variants(params.id) },
     {

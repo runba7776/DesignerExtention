@@ -155,7 +155,6 @@ export default function App() {
   const [dropActive, setDropActive] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState<{ variantId: string; slideId?: string }>();
   const [guideOpen, setGuideOpen] = useState(false);
-  const [setupFromHandoff, setSetupFromHandoff] = useState(false);
   const [oneShot, setOneShot] = useState(false);
   const [showMarks, setShowMarks] = useState(true);
   const [connections, setConnections] = useState<SubscriptionStatus>();
@@ -682,13 +681,6 @@ export default function App() {
         if (next.phase === 'ready')
           await nativePreview(next, next.variants.find(v => v.id === selectedVariant) ?? next.variants[0], signal);
       }
-    });
-  }
-  function switchToFullInstruction() {
-    if (!session) return;
-    void run('完全版の指示を用意しています', async signal => {
-      updateSession(await api<Session>(`/sessions/${session.id}/chat-full`, { method: 'POST', body: '{}', signal }));
-      setNotice('完全版の指示に切り替えました。新しいチャットに貼り付けても使えます。');
     });
   }
   function cancelChat() {
@@ -1571,14 +1563,7 @@ export default function App() {
                   busy={!!busy}
                   onApply={applyChatResponse}
                   onCancel={cancelChat}
-                  openIn={settings.chatOpenIn}
-                  onUseFull={session.chatHandoff.instructionMode === 'project' ? switchToFullInstruction : undefined}
                   onFinishSmaller={session.chatHandoff.task === 'summarize' ? finishSmaller : undefined}
-                  onSetup={() => {
-                    setSetupFromHandoff(true);
-                    setSettingsOpen(true);
-                  }}
-                  projectReady={!!settings.chatProjects?.[session.chatHandoff.service]}
                 />
               )}
               {session.recovery && (
@@ -1910,12 +1895,7 @@ export default function App() {
           settings={settings}
           template={projectTemplate}
           activeSession={!!session}
-          initialSetup={setupFromHandoff}
-          onChanged={setSettings}
-          onClose={() => {
-            setSettingsOpen(false);
-            setSetupFromHandoff(false);
-          }}
+          onClose={() => setSettingsOpen(false)}
           onSaved={value => {
             setSettings(value);
             setCloudConsent(false);

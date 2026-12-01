@@ -71,7 +71,6 @@ export interface RepairOperation {
   limit?: number;
 }
 
-/** full: the user chose the self-contained instruction for this request. */
 export interface DesignDraft {
   variantId: string;
   level: ShareLevel;
@@ -84,7 +83,6 @@ export interface DesignDraft {
 
 export interface ChatDraft {
   design?: DesignDraft;
-  full?: boolean;
   task: Exclude<ModelTask, 'review'> | 'design';
   payload: any;
   messages?: Session['messages'];

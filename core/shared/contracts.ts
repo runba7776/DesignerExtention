@@ -96,11 +96,6 @@ export interface ProjectProfile {
   template?: TemplateTheme;
   privacy?: ProjectPrivacy;
 }
-/** A ChatGPT/Claude project the user prepared with the AI kit (kitVersion). */
-export interface ChatProjectLink {
-  url: string;
-  kitVersion: string;
-}
 export interface Settings {
   provider: ProviderKind;
   model: string;
@@ -120,8 +115,6 @@ export interface Settings {
   subscriptionService?: SubscriptionService;
   preferredDesignId?: string;
   activeProjectId?: string;
-  chatProjects?: Partial<Record<ChatService, ChatProjectLink>>;
-  chatOpenIn?: 'browser' | 'app';
   designMode?: DesignMode;
   localModel?: string;
   targets?: AiTarget[];
@@ -642,8 +635,6 @@ export interface ChatHandoff {
   service: ChatService;
   serviceUrl?: string;
   instruction: string;
-  instructionMode?: 'full' | 'project';
-  projectStale?: boolean;
   validationIssues?: string[];
   completedSlides?: number;
   totalSlides?: number;

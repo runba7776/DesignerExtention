@@ -106,7 +106,6 @@ export class SessionEngine {
   readonly loadPreferences = this.library.loadPreferences.bind(this.library);
   readonly get = this.library.get.bind(this.library);
   readonly resume = this.library.resume.bind(this.library);
-  readonly listChatTasks = this.library.listChatTasks.bind(this.library);
   readonly delete = this.library.delete.bind(this.library);
   readonly feedback = this.library.feedback.bind(this.library);
   readonly choiceStats = this.library.choiceStats.bind(this.library);
@@ -141,7 +140,6 @@ export class SessionEngine {
   // Manual chat: the instruction the user copies to an AI chat, and the reply pasted back.
   readonly cancelChat = this.chat.cancelChat.bind(this.chat);
   readonly chatResponse = this.chat.chatResponse.bind(this.chat);
-  readonly useFullInstruction = this.chat.useFullInstruction.bind(this.chat);
 
   // Other drafts of the same outline: other looks, other AIs, combining pages, and changing theme, layout or chart.
   readonly variants = this.drafts.variants.bind(this.drafts);

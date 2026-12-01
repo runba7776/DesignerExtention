@@ -14,7 +14,7 @@ import {
 } from '../shared/contracts.js';
 import { documentContext } from '../document-model.js';
 import { AppError } from '../errors.js';
-import { aiKitVersion, systemPrompt, type ModelTask } from '../prompts.js';
+import { systemPrompt, type ModelTask } from '../prompts.js';
 import { validateDeck, validateOutline, validatePlanResponse, validateSlide } from '../validation.js';
 import { repairReason } from '../repair-policy.js';
 import { fitProblems, applySummaries, assertTextFits } from '../text-fit.js';
@@ -97,7 +97,6 @@ export class ChatHandoffService {
     if (!targetSlides.length)
       throw new AppError(409, '本文は作成済みです。現在表示されている文字量調整の指示を使用してください。');
     state.chat = {
-      full: state.chat?.full,
       task: 'generate',
       purpose,
       ...(service ? { service } : {}),
@@ -126,14 +125,7 @@ export class ChatHandoffService {
           ? [request.targetSlide?.layoutId]
           : undefined;
     const current = this.engine.options.settings.get(),
-      service = pending.service ?? current.chatService ?? 'chatgpt',
-      link = current.chatProjects?.[service];
-    const projectMode =
-      !!link &&
-      link.kitVersion === aiKitVersion() &&
-      !pending.full &&
-      pending.task !== 'summarize' &&
-      this.engine.pages.freeDesign(state);
+      service = pending.service ?? current.chatService ?? 'chatgpt';
     const candidateIds = selected ? candidateLayoutIds(selected) : undefined;
     const masker = this.engine.ai.masking(state);
     state.session.chatHandoff = prepareChatHandoff({
@@ -155,16 +147,12 @@ export class ChatHandoffService {
                   '\n\n## 伏せ字について\nこのメッセージの資料・指示・会話では、社名・指定された語・連絡先・数値を【社名1】【語1】【連絡先1】【数値1】のような伏せ字にしています。伏せ字は、そのままの形で文章・見出し・出典の引用に使い、分解・計算・推測をしません。グラフの値には、資料にある数値の伏せ字（【数値n】の形）を文字列のまま書きます。アプリがこのPCで元の語と数値に戻します。'
               : (text: string) => text)(
               systemPrompt(pending.task as ModelTask, candidateIds, {
-                mode: projectMode ? 'project' : 'full',
                 oneShot: request.oneShot === true,
                 ...this.engine.pages.designOptions(state, request.outline),
                 ...(pending.task === 'plan' && request.proposals ? { proposals: request.proposals } : {}),
               }),
             ),
           }),
-      serviceUrl: link?.url,
-      instructionMode: projectMode ? 'project' : 'full',
-      projectStale: !!link && link.kitVersion !== aiKitVersion(),
       content: (masker ? <T>(value: T) => masker.maskDeep(value) : <T>(value: T) => value)({
         mode: state.settings.mode,
         projectContext: { audience: state.project.audience, designAndWritingGuidance: state.project.guidance },
@@ -417,22 +405,6 @@ export class ChatHandoffService {
           this.exposeChat(state, [error.message], error.code);
           return state.session;
         }
-      },
-      false,
-    );
-  }
-  /** Uses the self-contained instruction for the current request, e.g. when the
-   * chat could not read the project's catalog file. */
-  async useFullInstruction(id: string) {
-    return this.engine.lock(
-      id,
-      async state => {
-        this.engine.checkChatMode(state);
-        if (!state.chat || !state.session.chatHandoff) throw new AppError(409, '切り替えるAIへの指示がありません。');
-        if (state.chat.task === 'design') throw new AppError(409, 'デザインだけの依頼は、常に完全な指示です。');
-        state.chat.full = true;
-        this.exposeChat(state, state.session.chatHandoff.validationIssues);
-        return state.session;
       },
       false,
     );
