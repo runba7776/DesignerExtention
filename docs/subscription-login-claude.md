@@ -48,14 +48,6 @@ claude -p --output-format json --safe-mode --setting-sources ""
 
 Team・Enterpriseでは会社の契約と管理者設定が適用されます。特に利用量に応じて請求されるEnterprise契約では、月額OAuthでログインしていても利用自体が課金対象です。会社の契約条件を確認してください。[Enterpriseの課金方式](https://support.claude.com/en/articles/11526368-how-am-i-billed-for-my-enterprise-plan)
 
-## Claude DesktopとのMCP連携も使える
-
-公式CLIの直接連携を使わない場合は、従来のClaude Desktop用ローカルMCP接続を利用できます。Claude Desktopで現在の作業を取得するよう依頼すると、`designer_get_task` で指示を取得し、`designer_submit_reply` で検証済みの返答をアドインへ戻せます。返答は待機中のアドイン画面へ反映されます。こちらは最初の依頼をClaude Desktop側で行う方式です。
-
-将来、接続設定を手作業で追加する代わりに、`.mcpb` 形式のデスクトップ拡張機能として配布できます。Claude Desktopはローカル拡張機能のインストールに対応し、企業では管理者が許可する拡張を管理できます。[公式のローカルMCP・拡張機能導入](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
-
-Web用のリモートMCPはAnthropicのクラウドから公開サーバーへ接続する仕組みです。現在のPC内だけのアドインサーバーを、そのままWebコネクターのURLとして使うことはできません。[リモートMCPの接続要件](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp#network-requirements)
-
 ## データの扱い
 
-Claudeで生成すると、プロンプト・抽出した資料・会話をAnthropicへ送ります。「ローカルプロセスで公式CLIを呼ぶ」ことは「ローカルLLMでオフライン処理する」こととは異なります。機密資料を外へ送れない場合はローカルLLMモードを使ってください。履歴とお気に入りの保管・PPTXへの描画は引き続きPC内で行います。
+Claudeで生成すると、プロンプト・抽出した資料・会話をAnthropicへ送ります。「ローカルプロセスで公式CLIを呼ぶ」ことは「ローカルLLMでオフライン処理する」こととは異なります。機密資料を外へ送れない場合はローカルLLMモードを使ってください。履歴の保管・PPTXへの描画は引き続きPC内で行います。
