@@ -67,18 +67,9 @@ export class ChatHandoffService {
     outline: Outline,
     issues?: string[],
     correctionCode?: string,
-    start?: { purpose: 'generate' | 'alternate'; service?: ChatService },
   ) {
     this.engine.checkChatMode(state);
-    const purpose = start?.purpose ?? (state.chat?.purpose === 'alternate' ? 'alternate' : 'generate'),
-      service = start?.service ?? (purpose === 'alternate' ? state.chat?.service : undefined);
-    const key = JSON.stringify({
-      outline,
-      messages: state.session.messages,
-      settings: state.settings,
-      purpose,
-      service,
-    });
+    const key = JSON.stringify({ outline, messages: state.session.messages, settings: state.settings });
     if (state.draft?.key !== key)
       state.draft = {
         key,
@@ -98,8 +89,7 @@ export class ChatHandoffService {
       throw new AppError(409, '本文は作成済みです。現在表示されている文字量調整の指示を使用してください。');
     state.chat = {
       task: 'generate',
-      purpose,
-      ...(service ? { service } : {}),
+      purpose: 'generate',
       targetIds: targetSlides.map(s => s.id),
       payload: {
         outline,
@@ -507,15 +497,6 @@ export class ChatHandoffService {
           text: `AIの返答を検証し、${changes.length ? changes.join('・') : '内容（変更なし）'}を反映しました。外部APIの呼び出しはありません。`,
         },
       );
-    } else if (pending.purpose === 'alternate') {
-      deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-      assertTextFits(deck);
-      const ai = chatServiceName(pending.service ?? 'other');
-      state.session.variants.push({ id: randomUUID(), label: ai, deck, origin: { kind: 'ai', ai } });
-      state.session.messages.push({
-        role: 'assistant',
-        text: `${ai}の案を追加しました。同じページを並べて比べ、ページごとに内容とデザインを組み合わせられます。`,
-      });
     } else {
       deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
       if (state.settings.preferredDesignId && state.design)

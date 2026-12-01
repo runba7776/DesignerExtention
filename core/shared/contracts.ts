@@ -572,9 +572,9 @@ export interface RenderResult {
   /** Only from PowerPoint (the browser version cannot measure the drawn text). */
   issues?: LayoutIssue[];
 }
-/** Where a draft came from: an AI, a restyle of another draft, or a combination of drafts. */
+/** Where a draft came from: an AI, or a restyle of another draft. */
 export interface VariantOrigin {
-  kind: 'ai' | 'restyle' | 'combined';
+  kind: 'ai' | 'restyle';
   ai?: string;
   parents?: string[];
   notes?: string[];
@@ -585,16 +585,6 @@ export interface DeckVariant {
   deck: DeckSpec;
   render?: RenderResult;
   origin?: VariantOrigin;
-}
-/** A per-slide choice when combining drafts: whose content, whose design. */
-export interface CombinePick {
-  content: string;
-  design: string;
-}
-export interface ChoiceStats {
-  decisions: number;
-  content: Record<string, number>;
-  design: Record<string, number>;
 }
 export interface RepairReport {
   status: 'recovered' | 'stopped';

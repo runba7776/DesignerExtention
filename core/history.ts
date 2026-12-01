@@ -67,7 +67,7 @@ const strings = (value: unknown, max: number, length: number) =>
     ? value.filter((v): v is string => typeof v === 'string' && v.length <= length).slice(0, max)
     : [];
 function safeOrigin(value: any): VariantOrigin | undefined {
-  if (!value || !['ai', 'restyle', 'combined'].includes(value.kind)) return;
+  if (!value || !['ai', 'restyle'].includes(value.kind)) return;
   return {
     kind: value.kind,
     ...(typeof value.ai === 'string' && value.ai.length <= 40 ? { ai: value.ai } : {}),

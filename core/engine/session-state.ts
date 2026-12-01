@@ -85,7 +85,7 @@ export interface ChatDraft {
   task: Exclude<ModelTask, 'review'> | 'design';
   payload: any;
   messages?: Session['messages'];
-  purpose?: 'generate' | 'revise' | 'alternate' | 'design';
+  purpose?: 'generate' | 'revise' | 'design';
   service?: ChatService;
   summaryDeck?: DeckSpec;
   variantBase?: string;
@@ -106,7 +106,7 @@ export interface AiRun {
 }
 
 /** targets: the AIs chosen at creation (the first writes the main draft); bindings: the
- * monthly accounts connected at that moment; extras: other drafts written alongside. */
+ * monthly accounts connected at that moment. */
 export interface SessionState {
   showcase?: Showcase;
   targets?: AiTarget[];
@@ -128,7 +128,6 @@ export interface SessionState {
     html: Record<string, string>;
   }[];
   bindings?: Partial<Record<SubscriptionService, string>>;
-  extras?: { started: boolean; ready: DeckVariant[]; failed: string[] };
   masker?: Masker;
   oneShot?: boolean;
   session: Session;

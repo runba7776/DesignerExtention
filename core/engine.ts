@@ -105,7 +105,6 @@ export class SessionEngine {
   readonly get = this.library.get.bind(this.library);
   readonly resume = this.library.resume.bind(this.library);
   readonly delete = this.library.delete.bind(this.library);
-  readonly choiceStats = this.library.choiceStats.bind(this.library);
   readonly sourceReport = this.library.sourceReport.bind(this.library);
   readonly applyNotes = this.library.applyNotes.bind(this.library);
   readonly setReferencesSlide = this.library.setReferencesSlide.bind(this.library);
@@ -140,8 +139,6 @@ export class SessionEngine {
 
   // Other drafts of the same outline: other looks, other AIs, combining pages, and changing theme, layout or chart.
   readonly variants = this.drafts.variants.bind(this.drafts);
-  readonly alternate = this.drafts.alternate.bind(this.drafts);
-  readonly combine = this.drafts.combine.bind(this.drafts);
   readonly removeVariant = this.drafts.removeVariant.bind(this.drafts);
   readonly changeTheme = this.drafts.changeTheme.bind(this.drafts);
   readonly changeLayout = this.drafts.changeLayout.bind(this.drafts);

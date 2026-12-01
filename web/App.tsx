@@ -3,7 +3,6 @@ import type {
   AppStatus,
   ChartType,
   ChatService,
-  CombinePick,
   DeckVariant,
   DesignEntry,
   DocumentInfo,
@@ -35,7 +34,7 @@ import { ChatHandoffPanel, chatServices } from './ChatHandoffPanel';
 import { DesignDialog, SaveDesignDialog } from './DesignDialog';
 import { subscriptionNames } from './SubscriptionConnectionPanel';
 import { ProjectDialog } from './ProjectDialog';
-import { CombinePanel } from './CombinePanel';
+import { DesignOnlyPanel } from './DesignOnlyPanel';
 import {
   RoutePanel,
   availableTargets,
@@ -920,46 +919,6 @@ export default function App() {
       setNotice('PowerPoint で資料を開きました。');
     });
   }
-  function alternate(service: ChatService, direct = false) {
-    if (!session) return;
-    void run(
-      direct
-        ? `${chatServices[service].name}で同じ構成の案を作っています（数分かかります）`
-        : `${chatServices[service].name}への指示を用意しています`,
-      async signal => {
-        const next = await api<Session>(`/sessions/${session.id}/alternate`, {
-          method: 'POST',
-          body: JSON.stringify({ service, ...(direct ? { direct: true, cloudConsent: true } : {}) }),
-          signal,
-        });
-        updateSession(next);
-        if (direct) {
-          const made = next.variants.at(-1);
-          if (made) {
-            setPairIds([next.variants[0].id, made.id]);
-            await nativePreview(next, made, signal);
-          }
-        }
-      },
-    );
-  }
-  function combine(picks: CombinePick[], themeFrom: string) {
-    if (!session) return;
-    void run('案を組み合わせています', async signal => {
-      const next = await api<Session>(`/sessions/${session.id}/combine`, {
-        method: 'POST',
-        body: JSON.stringify({ picks, themeFrom }),
-        signal,
-      });
-      updateSession(next);
-      const made = next.variants.find(v => v.origin?.kind === 'combined');
-      if (made) {
-        selectVariant(made.id);
-        setPairIds([themeFrom, made.id]);
-        await nativePreview(next, made, signal);
-      }
-    });
-  }
   function requestDesign(input: {
     variantId: string;
     service: ChatService;
@@ -1652,6 +1611,7 @@ export default function App() {
                     letterOf={letterOf}
                     onPair={setPairIds}
                     onSelect={selectVariant}
+                    onRemove={removeVariant}
                   />
                 )}
                 <OutputStyle
@@ -1704,16 +1664,11 @@ export default function App() {
                     onSources={() => setSourcesOpen({ variantId: currentVariant.id })}
                   />
                 )}
-                <CombinePanel
+                <DesignOnlyPanel
                   variants={variants}
                   busy={!!busy || handoffPending}
-                  canAlternate={isChat && !!session.outline}
                   connected={connectedServices}
-                  automatic={!isChat && !!session.outline}
                   currentId={currentVariant?.id}
-                  onAlternate={alternate}
-                  onCombine={combine}
-                  onRemove={removeVariant}
                   onDesign={requestDesign}
                 />
                 {currentVariant && (

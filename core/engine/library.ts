@@ -3,7 +3,6 @@ import { storage } from '../storage.js';
 import path from 'node:path';
 import {
   MAX_SLIDES,
-  type ChoiceStats,
   type RestoredPresentation,
   type Session,
   type Settings,
@@ -252,36 +251,6 @@ export class LibraryService {
   }
   delete(id: string) {
     this.engine.states.delete(id);
-  }
-
-  /** Which AI's content and design people picked. Only AI names are stored, never slide text. */
-  async recordChoices(picks: { content: string; design: string }[]) {
-    const line = JSON.stringify({
-      at: new Date().toISOString(),
-      picks: picks.map(p => ({ content: p.content.slice(0, 40), design: p.design.slice(0, 40) })),
-    });
-    await storage
-      .appendFile(path.join(this.engine.options.dataDir, 'choices.jsonl'), line + '\n', 'utf8')
-      .catch(() => {});
-  }
-  async choiceStats(): Promise<ChoiceStats> {
-    const text = await storage
-      .readFile(path.join(this.engine.options.dataDir, 'choices.jsonl'), 'utf8')
-      .catch(() => '');
-    const stats: ChoiceStats = { decisions: 0, content: {}, design: {} };
-    for (const line of text.split('\n').slice(-500)) {
-      try {
-        const entry = JSON.parse(line);
-        stats.decisions++;
-        for (const p of entry.picks ?? []) {
-          stats.content[p.content] = (stats.content[p.content] ?? 0) + 1;
-          stats.design[p.design] = (stats.design[p.design] ?? 0) + 1;
-        }
-      } catch {
-        /* skip a damaged line */
-      }
-    }
-    return stats;
   }
 
   /** Citations with the extracted original text and an exact number check. */

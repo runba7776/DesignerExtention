@@ -279,17 +279,10 @@ export function apiRoutes(ctx: RouteContext): Route[] {
     { method: 'POST', path: '/sessions/:id/chat-cancel', handler: ({ params }) => engine.cancelChat(params.id) },
     { method: 'POST', path: '/sessions/:id/variants', handler: ({ params }) => engine.variants(params.id) },
     {
-      method: 'POST',
-      path: '/sessions/:id/alternate',
-      handler: ({ params, body }) => engine.alternate(params.id, body),
-    },
-    { method: 'POST', path: '/sessions/:id/combine', handler: ({ params, body }) => engine.combine(params.id, body) },
-    {
       method: 'DELETE',
       path: '/sessions/:id/variants/:variantId',
       handler: ({ params }) => engine.removeVariant(params.id, params.variantId),
     },
-    { method: 'GET', path: '/choices', handler: () => engine.choiceStats() },
     {
       method: 'POST',
       path: '/sessions/:id/design-request',

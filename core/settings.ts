@@ -185,12 +185,12 @@ export class SettingsStore {
       value.targets === undefined
         ? undefined
         : Array.isArray(value.targets) &&
-            value.targets.length <= 3 &&
+            value.targets.length <= 2 &&
             value.targets.every(t => t === 'claude' || t === 'chatgpt' || t === 'local') &&
             new Set(value.targets).size === value.targets.length
           ? (value.targets as AiTarget[])
           : (() => {
-              throw new AppError(400, '作成するAIを一覧から3つまで選んでください。');
+              throw new AppError(400, '作成するAIを一覧から選んでください。');
             })();
     const activeProjectId = value.activeProjectId ?? DEFAULT_PROJECT_ID;
     if (

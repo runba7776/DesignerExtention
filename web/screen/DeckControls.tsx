@@ -4,7 +4,7 @@ import { AI_THEME_ID } from '../../core/shared/ai-theme';
 import { typographyProfiles } from '../../core/shared/typography';
 import { Icon } from '../ui';
 
-/** With two or more drafts: which two are shown side by side, and which one is chosen. */
+/** With two or more drafts: which two are shown side by side, which one is chosen, and removing one. */
 export function VariantHeadings({
   variants,
   pair,
@@ -13,6 +13,7 @@ export function VariantHeadings({
   letterOf,
   onPair,
   onSelect,
+  onRemove,
 }: {
   variants: DeckVariant[];
   pair: DeckVariant[];
@@ -21,6 +22,7 @@ export function VariantHeadings({
   letterOf: (variant: DeckVariant) => string;
   onPair: (ids: string[]) => void;
   onSelect: (variantId: string) => void;
+  onRemove: (variantId: string) => void;
 }) {
   return (
     <div className="variant-headings">
@@ -63,6 +65,9 @@ export function VariantHeadings({
             ) : (
               'この案を選ぶ'
             )}
+          </button>
+          <button className="text-link" disabled={busy} onClick={() => onRemove(variant.id)}>
+            削除
           </button>
         </div>
       ))}

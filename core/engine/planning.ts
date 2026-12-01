@@ -155,17 +155,18 @@ export class PlanningService {
     if (!routeOf(settings.provider).choosesTargets)
       throw new AppError(400, '作成するAIを選べるのは、月額版での自動作成かローカルLLMを使う設定のときです。');
     const targets = input.targets;
-    if (
-      !Array.isArray(targets) ||
-      !targets.length ||
-      targets.length > MAX_VARIANTS ||
-      targets.some(t => t !== 'claude' && t !== 'chatgpt' && t !== 'local') ||
-      new Set(targets).size !== targets.length
-    )
-      throw new AppError(400, `作成するAIを1〜${MAX_VARIANTS}つ選んでください。`);
     const scope = input.sendScope ?? (project.privacy?.mode === 'masked' ? 'masked' : 'full');
     if (scope !== 'full' && scope !== 'masked' && scope !== 'design')
       throw new AppError(400, '外部のAIに送る内容を選んでください。');
+    // One AI writes; keeping the content on this PC takes the local LLM and one cloud AI for the design.
+    if (
+      !Array.isArray(targets) ||
+      !targets.length ||
+      targets.length > (scope === 'design' ? 2 : 1) ||
+      targets.some(t => t !== 'claude' && t !== 'chatgpt' && t !== 'local') ||
+      new Set(targets).size !== targets.length
+    )
+      throw new AppError(400, '作成するAIを1つ選んでください。');
     const cloud = targets.filter((t): t is SubscriptionService => t !== 'local');
     if (targets.includes('local') && !settingsFor(settings, 'local').model)
       throw new AppError(400, '設定でローカルLLMの接続先とモデル名を登録してください。', 'LOCAL_MODEL_REQUIRED');
