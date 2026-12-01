@@ -5,7 +5,6 @@ import { AppError } from './errors.js';
 import type { SessionEngine } from './engine.js';
 import type { SettingsStore } from './settings.js';
 import type { ProjectStore } from './projects.js';
-import type { AssistService } from './assist.js';
 import type { SubscriptionControl } from './hosts.js';
 import { routeOf } from './shared/route.js';
 
@@ -16,7 +15,6 @@ export interface RouteContext {
   engine: SessionEngine;
   settings: SettingsStore;
   projects: ProjectStore;
-  assist: AssistService;
   documents: Map<string, { document: ParsedDocument; createdAt: number }>;
   nativeAvailable: () => boolean | Promise<boolean>;
   subscriptions?: SubscriptionControl;
@@ -43,7 +41,7 @@ function subscriptionService(value: unknown): SubscriptionService {
 const query = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 export function apiRoutes(ctx: RouteContext): Route[] {
-  const { engine, settings, projects, assist } = ctx;
+  const { engine, settings, projects } = ctx;
   const subscriptions = () => {
     if (!ctx.subscriptions)
       throw new AppError(
@@ -321,21 +319,9 @@ export function apiRoutes(ctx: RouteContext): Route[] {
     },
     {
       method: 'POST',
-      path: '/sessions/:id/notes',
-      handler: ({ params, body }) => engine.applyNotes(params.id, body ?? {}),
-    },
-    {
-      method: 'POST',
       path: '/sessions/:id/references',
       handler: ({ params, body }) => engine.setReferencesSlide(params.id, body ?? {}),
     },
-    { method: 'POST', path: '/assist', handler: ({ body }) => assist.start(body) },
-    {
-      method: 'POST',
-      path: '/assist/:id/response',
-      handler: ({ params, body }) => assist.respond(params.id, body?.response),
-    },
-    { method: 'POST', path: '/assist/:id/render', handler: ({ params }) => assist.render(params.id) },
   ];
 }
 

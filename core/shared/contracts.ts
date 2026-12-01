@@ -593,7 +593,6 @@ export interface RepairReport {
   steps: { reason: string; adjustment: string }[];
   changes?: string[];
 }
-export type AssistTask = 'slide-visualize' | 'slide-chart' | 'slide-summarize' | 'rehearsal';
 /** What a design-only request sends and how it was checked (kept with the hand-off and in the local send record). */
 export interface PrivacyCheck {
   level: 'structure' | 'topic' | 'masked';
@@ -621,7 +620,7 @@ export interface SendRecord {
 export interface ChatHandoff {
   privacy?: PrivacyCheck;
   requestId: string;
-  task: 'plan' | 'generate' | 'revise' | 'summarize' | 'design' | AssistTask;
+  task: 'plan' | 'generate' | 'revise' | 'summarize' | 'design';
   service: ChatService;
   serviceUrl?: string;
   instruction: string;
@@ -896,42 +895,6 @@ export interface RenderDocument {
   themeColors?: string[];
 }
 
-/** Text of a slide in the open presentation, read through Office.js. */
-export interface OpenSlideShape {
-  id: string;
-  name?: string;
-  text: string;
-}
-export interface OpenSlideContent {
-  slideId?: string;
-  index?: number;
-  title?: string;
-  shapes: OpenSlideShape[];
-}
-export interface RehearsalSlide {
-  id: string;
-  title: string;
-  text: string;
-  seconds?: number;
-}
-export interface RehearsalPlan {
-  totalSeconds: number;
-  slides: { id: string; title: string; seconds: number; notes: string }[];
-  questions: { question: string; answer: string }[];
-  generated: 'ai' | 'local';
-}
-export type AssistResult =
-  | { kind: 'slide'; slide: SlideSpec; deck: DeckSpec }
-  | { kind: 'summary'; shapes: { id: string; before: string; text: string }[] }
-  | { kind: 'rehearsal'; plan: RehearsalPlan };
-export interface AssistState {
-  requestId: string;
-  task: AssistTask;
-  status: 'handoff' | 'done';
-  handoff?: ChatHandoff;
-  result?: AssistResult;
-  usage?: Usage;
-}
 /** Per-slide citations with the original extracted text, and whether each
  * number on the slide appears in that cited text. Computed locally. */
 export interface SourceCheck {

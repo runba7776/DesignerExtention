@@ -1,18 +1,8 @@
-import type { OpenSlideContent, RehearsalSlide } from '../core/shared/contracts';
 
 // Minimal Office.js surface used by the task pane. office.js is loaded from
 // Microsoft's CDN only on taskpane.html, so every call is feature-detected.
 type Loadable<T> = T & { load: (props: string) => void };
-type OfficeTextRange = Loadable<{ text: string }>;
-type OfficeShape = Loadable<{
-  id: string;
-  name: string;
-  type: string;
-  textFrame: Loadable<{ hasText?: boolean; textRange: OfficeTextRange }>;
-}>;
-type OfficeShapes = Loadable<{ items: OfficeShape[] }>;
-type OfficeSlide = { id: string; shapes: OfficeShapes; delete: () => void };
-type OfficeSlides = Loadable<{ items: OfficeSlide[]; getItem?: (id: string) => OfficeSlide }>;
+type OfficeSlides = Loadable<{ items: { id: string }[] }>;
 type PowerPointContext = {
   presentation: {
     slides: OfficeSlides;
@@ -74,10 +64,6 @@ export function inPowerPoint() {
 export function canInsertIntoPresentation() {
   return inPowerPoint() && supports('1.2');
 }
-/** Reading the selected slide's shapes and text needs PowerPointApi 1.5. */
-export function canReadSelection() {
-  return inPowerPoint() && supports('1.5');
-}
 /** PowerPoint for the web: the pane is a frame inside a public page, so the
  * browser blocks connections to this PC (localhost) from it. */
 export function inWebPowerPoint() {
@@ -127,109 +113,6 @@ export async function insertIntoPresentation(
       formatting: options.useDestinationTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting',
       ...(target ? { targetSlideId: target } : {}),
     });
-    await context.sync();
-  });
-}
-
-const TEXT_TYPES = new Set(['GeometricShape', 'TextBox', 'Placeholder', 'Freeform', 'Unsupported']);
-async function shapeTexts(context: PowerPointContext, slide: OfficeSlide) {
-  slide.shapes.load('items/id,items/name,items/type');
-  await context.sync();
-  const candidates = slide.shapes.items.filter(shape => TEXT_TYPES.has(shape.type));
-  const read = async (shapes: OfficeShape[]) => {
-    for (const shape of shapes) shape.textFrame.textRange.load('text');
-    await context.sync();
-    return shapes.map(shape => ({ id: shape.id, name: shape.name, text: shape.textFrame.textRange.text ?? '' }));
-  };
-  try {
-    return await read(candidates);
-  } catch {
-    // One shape without a text frame fails the batch; read them one by one.
-    const result: { id: string; name: string; text: string }[] = [];
-    for (const shape of candidates) {
-      try {
-        result.push(...(await read([shape])));
-      } catch {
-        /* No text in this shape. */
-      }
-    }
-    return result;
-  }
-}
-function pickTitle(shapes: { name: string; text: string }[]) {
-  return (shapes.find(shape => /title|タイトル/i.test(shape.name)) ?? shapes[0])?.text
-    .split(/\r?\n/)[0]
-    ?.trim()
-    .slice(0, 200);
-}
-
-/** Text of the selected slide (first one when several are selected). */
-export async function readSelectedSlide(): Promise<OpenSlideContent> {
-  if (!canReadSelection() || !window.PowerPoint)
-    throw new Error('この操作には、選択中のスライドを読み取れるPowerPoint（Microsoft 365の最新版）が必要です。');
-  return window.PowerPoint.run(async context => {
-    const selected = context.presentation.getSelectedSlides!();
-    selected.load('items/id');
-    context.presentation.slides.load('items/id');
-    await context.sync();
-    const slide = selected.items[0];
-    if (!slide) throw new Error('スライドを1枚選択してください。');
-    const shapes = (await shapeTexts(context, slide)).filter(shape => shape.text.trim());
-    const index = context.presentation.slides.items.findIndex(item => item.id === slide.id);
-    return { slideId: slide.id, index, title: pickTitle(shapes), shapes };
-  });
-}
-
-/** Every slide's text, for presentation preparation of the open deck. */
-export async function readAllSlides(limit = 60): Promise<RehearsalSlide[]> {
-  if (!canReadSelection() || !window.PowerPoint)
-    throw new Error('この操作には、スライドの文章を読み取れるPowerPoint（Microsoft 365の最新版）が必要です。');
-  return window.PowerPoint.run(async context => {
-    context.presentation.slides.load('items/id');
-    await context.sync();
-    const result: RehearsalSlide[] = [];
-    for (const [index, slide] of context.presentation.slides.items.slice(0, limit).entries()) {
-      const shapes = (await shapeTexts(context, slide)).filter(shape => shape.text.trim());
-      const title = pickTitle(shapes) ?? `スライド ${index + 1}`;
-      result.push({
-        id: slide.id,
-        title,
-        text: shapes
-          .map(shape => shape.text.trim())
-          .filter(text => !text.startsWith(title))
-          .join('\n')
-          .slice(0, 6000),
-      });
-    }
-    return result;
-  });
-}
-
-/** Replaces the text of the given shapes on one slide (Ctrl+Z restores it). */
-export async function replaceShapeTexts(slideId: string, replacements: { id: string; text: string }[]) {
-  if (!canReadSelection() || !window.PowerPoint) throw new Error('このPowerPointでは文章を書き換えられません。');
-  return window.PowerPoint.run(async context => {
-    context.presentation.slides.load('items/id');
-    await context.sync();
-    const slide = context.presentation.slides.items.find(item => item.id === slideId);
-    if (!slide) throw new Error('対象のスライドが見つかりません。削除または移動された可能性があります。');
-    slide.shapes.load('items/id');
-    await context.sync();
-    for (const replacement of replacements) {
-      const shape = slide.shapes.items.find(item => item.id === replacement.id);
-      if (!shape) throw new Error('対象の図形が見つかりません。スライドを編集した場合はもう一度読み取ってください。');
-      shape.textFrame.textRange.text = replacement.text;
-    }
-    await context.sync();
-  });
-}
-
-export async function deleteSlide(slideId: string) {
-  if (!canInsertIntoPresentation() || !window.PowerPoint) return;
-  await window.PowerPoint.run(async context => {
-    context.presentation.slides.load('items/id');
-    await context.sync();
-    context.presentation.slides.items.find(item => item.id === slideId)?.delete();
     await context.sync();
   });
 }

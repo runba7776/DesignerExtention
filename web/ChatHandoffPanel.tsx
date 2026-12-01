@@ -16,10 +16,6 @@ const taskLabels: Record<ChatHandoff['task'], string> = {
   generate: 'スライドを作成する',
   revise: '選んだスライドを修正する',
   summarize: '文字量を整える',
-  'slide-visualize': '選択中のスライドを図解にする',
-  'slide-chart': '選択中のスライドをグラフにする',
-  'slide-summarize': '選択中のスライドを要約する',
-  rehearsal: '発表の準備をする',
 };
 
 /** A reply copied from the chat: JSON (optionally in a ```json block). Our own

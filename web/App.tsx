@@ -15,12 +15,9 @@ import type {
 } from '../core/shared/contracts';
 import { compileDeck } from '../core/shared/layouts';
 import { api, apiFetch } from './api';
-import { canInsertIntoPresentation, inPowerPoint, insertIntoPresentation, readAllSlides } from './office';
-import { SlideActionsPanel } from './SlideActionsPanel';
-import { RehearsalPanel } from './RehearsalPanel';
+import { canInsertIntoPresentation, inPowerPoint, insertIntoPresentation } from './office';
 import { SourcesDialog } from './SourcesDialog';
 import { AddinGuide } from './AddinGuide';
-import { deckRehearsalSlides } from '../core/shared/rehearsal';
 import { Icon, Spinner } from './ui';
 import { SettingsDialog, withProvider } from './SettingsDialog';
 import { SlidePreview } from './SlidePreview';
@@ -1095,15 +1092,6 @@ export default function App() {
     setProjectsOpen(false);
     setNotice('次の作成から、会社テンプレートの配色と書体を使います。');
   }
-  async function applyNotes(notes: { slideId: string; notes: string }[]) {
-    if (!session) return;
-    const next = await api<Session>(`/sessions/${session.id}/notes`, {
-      method: 'POST',
-      body: JSON.stringify({ notes }),
-    });
-    updateSession(next);
-    setNotice('発表者ノートに反映しました。PowerPoint ファイルを作り直すと、ノートに入ります。');
-  }
   function toggleReferences(enabled: boolean) {
     if (!session) return;
     void run('出典一覧の設定を変更しています', async signal => {
@@ -1457,21 +1445,6 @@ export default function App() {
             {notice}
           </p>
         )}
-        {officeHost && (
-          <details className="pane-tools" open={!session}>
-            <summary>開いている資料で使う</summary>
-            <SlideActionsPanel busy={!!busy} run={run} provider={settings.provider} onNotice={setNotice} />
-            <RehearsalPanel
-              title="この資料の発表準備"
-              loadSlides={() => readAllSlides()}
-              busy={!!busy}
-              run={run}
-              provider={settings.provider}
-              mode={settings.mode}
-              onNotice={setNotice}
-            />
-          </details>
-        )}
         {!session ? (
           composer
         ) : (
@@ -1671,18 +1644,6 @@ export default function App() {
                   currentId={currentVariant?.id}
                   onDesign={requestDesign}
                 />
-                {currentVariant && (
-                  <RehearsalPanel
-                    title="発表準備"
-                    loadSlides={async () => deckRehearsalSlides(currentVariant.deck)}
-                    busy={!!busy || handoffPending}
-                    run={run}
-                    provider={activeProvider}
-                    mode={currentVariant.deck.mode}
-                    onApply={applyNotes}
-                    onNotice={setNotice}
-                  />
-                )}
               </section>
             )}
           </div>

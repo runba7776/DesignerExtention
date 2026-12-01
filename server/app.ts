@@ -12,7 +12,6 @@ import { createProvider, type Provider } from '../core/providers.js';
 import type { Settings } from '../core/shared/contracts.js';
 import { SubscriptionManager } from './subscription.js';
 import { DEFAULT_PROJECT_ID, ProjectStore } from '../core/projects.js';
-import { AssistService } from '../core/assist.js';
 import { apiRoutes } from '../core/routes.js';
 import { layoutHtmlSlides } from './html-layout.js';
 import { createImageStore } from './images.js';
@@ -78,7 +77,6 @@ export async function createApp(options: AppOptions) {
     error =>
       console.error(`Saved history could not be encrypted yet: ${error instanceof Error ? error.message : error}`),
   );
-  const assist = new AssistService({ settings, projects, providerFactory, render: options.render });
   await engine.loadPreferences();
   const documents = new Map<string, { document: ParsedDocument; createdAt: number }>();
   const taskPaneOrigin = options.taskPanePort ? `https://localhost:${options.taskPanePort}` : undefined;
@@ -218,7 +216,6 @@ export async function createApp(options: AppOptions) {
     engine,
     settings,
     projects,
-    assist,
     documents,
     nativeAvailable: options.nativeAvailable,
     subscriptions,

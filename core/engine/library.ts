@@ -268,48 +268,6 @@ export class LibraryService {
       slides: variant.deck.slides.map(slide => auditSlide(slide, documents)),
     };
   }
-  /** Writes speaker notes (from presentation prep) to every variant. No AI call. */
-  async applyNotes(id: string, input: { notes?: unknown }) {
-    return this.engine.lock(id, async state => {
-      if (state.session.phase !== 'ready')
-        throw new AppError(409, 'スライドを作成してから発表者ノートを反映してください。');
-      if (state.chat) throw new AppError(409, 'AIの返答を取り込むか連携を取り消してから反映してください。');
-      if (!Array.isArray(input.notes) || !input.notes.length || input.notes.length > MAX_SLIDES)
-        throw new AppError(400, '反映する発表者ノートがありません。');
-      const notes = new Map<string, string>();
-      for (const entry of input.notes as any[]) {
-        const slideId = requireText(entry?.slideId, 'スライドID', 100),
-          text = typeof entry?.notes === 'string' ? entry.notes.trim() : '';
-        if (text.length > 3000) throw new AppError(413, '発表者ノートは1枚3,000文字以内にしてください。');
-        if (!state.session.variants[0].deck.slides.some(slide => slide.id === slideId))
-          throw new AppError(404, 'ノートを反映するスライドが見つかりません。');
-        notes.set(slideId, text);
-      }
-      for (const variant of state.session.variants) {
-        variant.deck.slides = variant.deck.slides.map(slide => {
-          const script = notes.get(slide.id);
-          if (script === undefined) return slide;
-          // Re-applying replaces the earlier script and keeps the original notes.
-          const previous = slide.notes.startsWith('【話す内容】')
-            ? (slide.notes.split('\n\n【補足】\n')[1] ?? '')
-            : slide.notes;
-          return {
-            ...slide,
-            notes: ('【話す内容】\n' + script + (previous.trim() ? '\n\n【補足】\n' + previous.trim() : '')).slice(
-              0,
-              4000,
-            ),
-          };
-        });
-        delete variant.render;
-      }
-      state.session.messages.push({
-        role: 'assistant',
-        text: `${notes.size}枚の発表者ノートに話す内容を反映しました。元の補足はノートの後半に残しています。`,
-      });
-      return state.session;
-    });
-  }
   /** Adds or removes the appended "出典一覧" pages of every variant. */
   async setReferencesSlide(id: string, input: { enabled?: unknown }) {
     return this.engine.lock(id, async state => {

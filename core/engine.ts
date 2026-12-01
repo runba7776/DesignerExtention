@@ -106,7 +106,6 @@ export class SessionEngine {
   readonly resume = this.library.resume.bind(this.library);
   readonly delete = this.library.delete.bind(this.library);
   readonly sourceReport = this.library.sourceReport.bind(this.library);
-  readonly applyNotes = this.library.applyNotes.bind(this.library);
   readonly setReferencesSlide = this.library.setReferencesSlide.bind(this.library);
   readonly setProjectTemplate = this.library.setProjectTemplate.bind(this.library);
   readonly render = this.library.render.bind(this.library);
