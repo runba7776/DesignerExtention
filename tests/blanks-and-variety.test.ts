@@ -637,7 +637,6 @@ test('the sample experience replays a recording: directions with samples, the pi
     assert.equal(done.reviewHints!.length, 2);
     assert.deepEqual(done.reviewReport!.fixed, ['slide-3']);
     assert.ok(done.variants[0].deck.slides[2].design!.elements.some((e: any) => e.text === '直した注意'));
-    await f.engine.feedback({ sessionId: s.id, variantId: done.variants[0].id, rating: 5 });
     await assert.rejects(
       readFile(path.join(f.dir, 'proposal-choices.jsonl'), 'utf8'),
       'picks in the sample are not remembered',

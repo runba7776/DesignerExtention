@@ -354,10 +354,6 @@ test('changed revision targets reject stale replies, cancel keeps the latest dec
     assert.equal(session.chatHandoff, undefined);
     assert.equal(session.phase, 'ready');
     assert.equal(session.variants[0].deck.themeId, 'midnight');
-    assert.equal(f.engine.listChatTasks().sessions.length, 1);
-    await f.settings.update({ provider: 'demo' });
-    const demo = await f.engine.create({ prompt: '公開しないローカル作業' }, []);
-    assert.ok(!f.engine.listChatTasks().sessions.some(s => s.id === demo.id));
     assert.equal(f.factories(), 0);
   } finally {
     await f.dispose();
@@ -538,8 +534,6 @@ test('HTTP import endpoints require same-origin authentication and expose API-fr
     session = (await result.json()) as Session;
     assert.equal(session.chatHandoff, undefined);
     assert.equal(session.usage.calls, 0);
-    const tasks = (await (await fetch(origin + '/api/chat-tasks', { headers })).json()) as any;
-    assert.equal(tasks.sessions[0].id, session.id);
     assert.equal(factories, 0);
     assert.equal((await post(`/sessions/${session.id}/chat-cancel`, {})).status, 200);
   } finally {

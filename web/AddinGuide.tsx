@@ -70,7 +70,7 @@ export function AddinGuide({ onClose }: { onClose: () => void }) {
         </p>
       </details>
       <p className="modal-prose">
-        データの扱い：資料の読み取り・スライドの作成はこのブラウザの中で行い、履歴・お気に入り・設定はこのブラウザに保存します。AIへの受け渡しは、指示をコピーしてご自身のAIチャットに貼り付ける方式か、ご自身のPCのローカルLLMだけです。
+        データの扱い：資料の読み取り・スライドの作成はこのブラウザの中で行い、履歴・設定はこのブラウザに保存します。AIへの受け渡しは、指示をコピーしてご自身のAIチャットに貼り付ける方式か、ご自身のPCのローカルLLMだけです。
       </p>
       <div className="settings-actions">
         <button className="button primary" onClick={onClose}>

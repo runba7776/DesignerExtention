@@ -198,20 +198,19 @@ async function fixture(
   };
 }
 
-test('picks and ratings are remembered per project (numbers only) and order the next directions', async () => {
+test('picks are remembered per project (numbers only) and order the next directions', async () => {
   const f = await fixture();
   try {
-    for (const rating of [5, 4]) {
+    for (let i = 0; i < 2; i++) {
       const s = await f.engine.create({ prompt: '3枚', cloudConsent: true }, []);
       assert.equal(s.proposals!.orderNote, undefined, 'not ordered before two picks');
       const rare = s.proposals!.items.findIndex(i => i.typicality === 0.08);
       await f.engine.chooseProposal(s.id, rare);
-      const ready = await f.engine.generate(s.id);
-      await f.engine.feedback({ sessionId: s.id, variantId: ready.variants[0].id, rating });
+      await f.engine.generate(s.id);
     }
     const stored = await readFile(path.join(f.dir, 'proposal-choices.jsonl'), 'utf8');
     assert.doesNotMatch(stored, /物語|問い|定番|本文/, 'no text of the outline is kept');
-    assert.equal(stored.trim().split('\n').length, 4);
+    assert.equal(stored.trim().split('\n').length, 2);
     const next = await f.engine.create({ prompt: '3枚', cloudConsent: true }, []);
     assert.deepEqual(
       next.proposals!.items.map(i => i.typicality),

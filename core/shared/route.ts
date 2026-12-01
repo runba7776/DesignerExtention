@@ -18,8 +18,8 @@ export const makingNames: Record<MakingMethod, string> = { html: 'HTML/CSS', coo
  *   content kept on this PC           template, then the design alone is asked for in coordinates
  *   sample                            template (when no recorded creation is replayed)
  *
- * The setting can choose coordinates or the template for every use instead. A browser to read HTML exists only
- * in the installed app; a local model without one gets the template, because it wrote coordinates poorly (most
+ * Only the engine sets designMode now (the template for the content kept on this PC); the screen has no choice of
+ * method. A browser to read HTML exists only in the installed app; a local model without one gets the template, because it wrote coordinates poorly (most
  * pages of a 12B model broke or did not finish in a comparison).
  *
  * provider is the session's; writer is the AI of this run when the session has several. */

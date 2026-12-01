@@ -4,8 +4,6 @@ import type {
   SendScope,
   ChatService,
   DeckSpec,
-  DeckVariant,
-  DesignEntry,
   Outline,
   ReviewHint,
   Session,
@@ -13,7 +11,6 @@ import type {
   SlideSpec,
   SubscriptionService,
   ProjectProfile,
-  RefreshPlan,
 } from '../shared/contracts.js';
 import type { ParsedDocument } from '../document-model.js';
 import type { ModelTask } from '../prompts.js';
@@ -28,7 +25,7 @@ export interface FitDraft {
   force?: boolean;
 }
 
-/** Picks of the three directions and ratings of the decks made from them (see remember). */
+/** Picks of the three directions (see remember). */
 export const PROPOSAL_CHOICES_FILE = 'proposal-choices.jsonl';
 
 /** ceiling: after a reply was cut or broken, the batch size that failed is not tried again. */
@@ -71,7 +68,6 @@ export interface RepairOperation {
   limit?: number;
 }
 
-/** full: the user chose the self-contained instruction for this request. */
 export interface DesignDraft {
   variantId: string;
   level: ShareLevel;
@@ -84,24 +80,16 @@ export interface DesignDraft {
 
 export interface ChatDraft {
   design?: DesignDraft;
-  full?: boolean;
   task: Exclude<ModelTask, 'review'> | 'design';
   payload: any;
   messages?: Session['messages'];
-  purpose?: 'generate' | 'revise' | 'alternate' | 'design';
+  purpose?: 'generate' | 'revise' | 'design';
   service?: ChatService;
   summaryDeck?: DeckSpec;
   variantBase?: string;
   variantId?: string;
   instruction?: string;
   targetIds?: string[];
-}
-
-/** A refresh compared with new documents, waiting for the user's review. base pins the deck it was made from. */
-export interface RefreshDraft {
-  plan: RefreshPlan;
-  documents: ParsedDocument[];
-  base: string;
 }
 
 /** One AI writing for this session besides (or instead of) its own provider: the AI
@@ -116,7 +104,7 @@ export interface AiRun {
 }
 
 /** targets: the AIs chosen at creation (the first writes the main draft); bindings: the
- * monthly accounts connected at that moment; extras: other drafts written alongside. */
+ * monthly accounts connected at that moment. */
 export interface SessionState {
   showcase?: Showcase;
   targets?: AiTarget[];
@@ -138,8 +126,6 @@ export interface SessionState {
     html: Record<string, string>;
   }[];
   bindings?: Partial<Record<SubscriptionService, string>>;
-  extras?: { started: boolean; ready: DeckVariant[]; failed: string[] };
-  refresh?: RefreshDraft;
   masker?: Masker;
   oneShot?: boolean;
   session: Session;
@@ -150,7 +136,6 @@ export interface SessionState {
   busy: boolean;
   subscriptionBinding?: string;
   historyRevision?: number;
-  design?: DesignEntry;
   pendingPlan?: { messages: Session['messages']; failures: number };
   draft?: GenerationDraft;
   revision?: RevisionDraft;

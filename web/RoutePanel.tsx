@@ -16,9 +16,9 @@ export function availableTargets(settings: Settings, connections?: SubscriptionS
   const local = !!(settings.localModel ?? (routeOf(settings.provider).onThisPc ? settings.model : ''));
   return { claude: connected('claude'), chatgpt: connected('chatgpt'), local } as Record<AiTarget, boolean>;
 }
-/** The AIs chosen last time when they are still available, else the one of the current setting. */
+/** The AI chosen last time when it is still available, else the one of the current setting. */
 export function defaultChoice(settings: Settings, available: Record<AiTarget, boolean>, masked: boolean): AiChoice {
-  const saved = (settings.targets ?? []).filter(t => available[t]);
+  const saved = (settings.targets ?? []).filter(t => available[t]).slice(-1);
   const primary: AiTarget = routeOf(settings.provider).onThisPc ? 'local' : (settings.subscriptionService ?? 'chatgpt');
   return {
     targets: saved.length
@@ -141,16 +141,26 @@ export function RoutePanel({
     local: targets.includes('local'),
     hosted,
   });
-  const toggle = (target: AiTarget) => {
+  // One AI writes the deck. Keeping the content on this PC takes two: the local LLM writes, one cloud AI designs.
+  const pick = (target: AiTarget) => {
     if (!choice) return;
-    const next = choice.targets.includes(target)
-      ? choice.targets.filter(t => t !== target)
-      : [...choice.targets, target];
-    if (next.length && next.length <= 3) onChoice({ ...choice, targets: next });
+    if (choice.scope !== 'design') return onChoice({ ...choice, targets: [target] });
+    const local = choice.targets.includes('local');
+    const next =
+      target === 'local'
+        ? local
+          ? choice.targets.filter(t => t !== 'local')
+          : ['local' as AiTarget, ...choice.targets]
+        : [...(local ? ['local' as AiTarget] : []), target];
+    if (next.length) onChoice({ ...choice, targets: next });
   };
   const chooseScope = (value: SendScope) => {
     if (route === 'handoff') onChatScope(value);
-    else if (choice) onChoice({ ...choice, scope: value });
+    else if (choice)
+      onChoice({
+        targets: value === 'design' ? choice.targets : [choice.targets.find(t => t !== 'local') ?? choice.targets[0]],
+        scope: value,
+      });
   };
   const designProblem =
     route === 'automatic' && scope === 'design'
@@ -192,7 +202,9 @@ export function RoutePanel({
       </div>
       {route === 'automatic' && !hosted && choice && (
         <div className="route-targets" role="group" aria-label="作成するAI">
-          <span className="route-label">作成するAI（複数選ぶと、AIごとの案を並べて比べられます）</span>
+          <span className="route-label">
+            作成するAI{scope === 'design' ? '（内容を書くローカルLLMと、デザインを頼むAIを1つずつ）' : ''}
+          </span>
           <div className="ai-picker-targets">
             {(Object.keys(targetNames) as AiTarget[]).map(target => (
               <button
@@ -201,7 +213,7 @@ export function RoutePanel({
                 className={`ai-chip ${choice.targets.includes(target) ? 'selected' : ''}`}
                 aria-pressed={choice.targets.includes(target)}
                 disabled={disabled || !available[target]}
-                onClick={() => toggle(target)}
+                onClick={() => pick(target)}
               >
                 <span className="ai-chip-check" aria-hidden="true">
                   {choice.targets.includes(target) ? '✓' : ''}

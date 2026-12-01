@@ -21,8 +21,6 @@ export function prepareChatHandoff(input: {
   content: unknown;
   system?: string;
   serviceUrl?: string;
-  instructionMode?: 'full' | 'project';
-  projectStale?: boolean;
   candidateIds?: string[];
   completedSlides?: number;
   totalSlides?: number;
@@ -49,8 +47,6 @@ export function prepareChatHandoff(input: {
     service: input.service,
     ...(serviceUrl ? { serviceUrl } : {}),
     instruction,
-    ...(input.instructionMode ? { instructionMode: input.instructionMode } : {}),
-    ...(input.projectStale ? { projectStale: true } : {}),
     ...(input.validationIssues?.length ? { validationIssues: input.validationIssues } : {}),
     ...(input.completedSlides !== undefined ? { completedSlides: input.completedSlides } : {}),
     ...(input.totalSlides !== undefined ? { totalSlides: input.totalSlides } : {}),

@@ -12,7 +12,6 @@ import { createProvider, type Provider } from '../core/providers.js';
 import type { Settings } from '../core/shared/contracts.js';
 import { SubscriptionManager } from './subscription.js';
 import { DEFAULT_PROJECT_ID, ProjectStore } from '../core/projects.js';
-import { AssistService } from '../core/assist.js';
 import { apiRoutes } from '../core/routes.js';
 import { layoutHtmlSlides } from './html-layout.js';
 import { createImageStore } from './images.js';
@@ -35,6 +34,8 @@ export interface AppOptions {
     'status' | 'connect' | 'refresh' | 'disconnect' | 'binding' | 'createProvider'
   >;
   historyCipher?: HistoryCipher;
+  /** A settings store the caller already set up (tests set choices that are not on the screen). */
+  settings?: SettingsStore;
 }
 
 const asyncRoute =
@@ -46,7 +47,7 @@ export async function createApp(options: AppOptions) {
   if (options.authToken.length < 32) throw new Error('起動トークンが短すぎます。');
   const app = express();
   app.disable('x-powered-by');
-  const settings = await new SettingsStore(options.dataDir).load();
+  const settings = options.settings ?? (await new SettingsStore(options.dataDir).load());
   const projects = await new ProjectStore(options.dataDir).load();
   if (!projects.list().some(project => project.id === settings.get().activeProjectId))
     await settings.update({ activeProjectId: DEFAULT_PROJECT_ID });
@@ -76,7 +77,6 @@ export async function createApp(options: AppOptions) {
     error =>
       console.error(`Saved history could not be encrypted yet: ${error instanceof Error ? error.message : error}`),
   );
-  const assist = new AssistService({ settings, projects, providerFactory, render: options.render });
   await engine.loadPreferences();
   const documents = new Map<string, { document: ParsedDocument; createdAt: number }>();
   const taskPaneOrigin = options.taskPanePort ? `https://localhost:${options.taskPanePort}` : undefined;
@@ -171,22 +171,6 @@ export async function createApp(options: AppOptions) {
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.sendFile(file);
   });
-  app.get('/api/chat-connector-config', (_req, res) => {
-    const projectRoot = path.resolve(options.webRoot, '..', '..');
-    res.attachment('Designer-Extension-Claude-Desktop.json').json({
-      mcpServers: {
-        'designer-extension': {
-          command: process.execPath,
-          args: [
-            path.join(projectRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
-            path.join(projectRoot, 'server', 'mcp.ts'),
-          ],
-          env: { DESIGNER_CONNECTOR_DATA_DIR: options.dataDir },
-        },
-      },
-    });
-  });
-
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: DOCUMENT_LIMITS.bytes, files: DOCUMENT_LIMITS.files, fields: 0, parts: DOCUMENT_LIMITS.files },
@@ -232,7 +216,6 @@ export async function createApp(options: AppOptions) {
     engine,
     settings,
     projects,
-    assist,
     documents,
     nativeAvailable: options.nativeAvailable,
     subscriptions,

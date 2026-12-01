@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { storage } from './storage.js';
 import path from 'node:path';
-import type {
-  HistoryEntry,
-  HistoryVersion,
-  RefreshSummary,
-  Session,
-  RenderResult,
-  VariantOrigin,
-} from './shared/contracts.js';
+import type { HistoryEntry, HistoryVersion, Session, RenderResult, VariantOrigin } from './shared/contracts.js';
 import { MAX_PROMPT_CHARACTERS } from './shared/contracts.js';
 import { documentContext, DOCUMENT_LIMITS, type ParsedDocument } from './document-model.js';
 import { AppError, requireText } from './errors.js';
@@ -68,45 +61,12 @@ const strings = (value: unknown, max: number, length: number) =>
     ? value.filter((v): v is string => typeof v === 'string' && v.length <= length).slice(0, max)
     : [];
 function safeOrigin(value: any): VariantOrigin | undefined {
-  if (!value || !['ai', 'restyle', 'combined', 'refresh'].includes(value.kind)) return;
+  if (!value || !['ai', 'restyle'].includes(value.kind)) return;
   return {
     kind: value.kind,
     ...(typeof value.ai === 'string' && value.ai.length <= 40 ? { ai: value.ai } : {}),
     ...(Array.isArray(value.parents) ? { parents: strings(value.parents, 6, 100) } : {}),
     ...(Array.isArray(value.notes) ? { notes: strings(value.notes, 40, 400) } : {}),
-  };
-}
-function safeRefresh(value: any): RefreshSummary | undefined {
-  if (!value || typeof value.from !== 'string' || typeof value.at !== 'string' || !Array.isArray(value.changes)) return;
-  const count = (n: unknown) => (Number.isSafeInteger(n) && (n as number) >= 0 ? (n as number) : 0);
-  const changes = value.changes
-    .slice(0, 3000)
-    .filter(
-      (c: any) =>
-        c &&
-        typeof c.slideId === 'string' &&
-        Number.isSafeInteger(c.page) &&
-        typeof c.where === 'string' &&
-        typeof c.before === 'string' &&
-        typeof c.after === 'string' &&
-        (c.kind === 'text' || c.kind === 'value'),
-    )
-    .map((c: any) => ({
-      slideId: c.slideId.slice(0, 100),
-      page: c.page,
-      where: c.where.slice(0, 80),
-      before: c.before.slice(0, 40),
-      after: c.after.slice(0, 40),
-      kind: c.kind,
-    }));
-  return {
-    at: value.at.slice(0, 40),
-    from: value.from.slice(0, 200),
-    documents: strings(value.documents, 8, 200),
-    previousDocuments: strings(value.previousDocuments, 8, 200),
-    changes,
-    edited: count(value.edited),
-    unresolved: count(value.unresolved),
   };
 }
 function checked(value: any): HistoryRecord {
@@ -209,7 +169,6 @@ function checked(value: any): HistoryRecord {
       projectId,
       ...(provider ? { provider } : {}),
       ...(subscriptionService ? { subscriptionService } : {}),
-      ...(safeRefresh(raw.refresh) ? { refresh: safeRefresh(raw.refresh) } : {}),
       warnings: Array.isArray(raw.warnings) ? raw.warnings.filter((w: unknown) => typeof w === 'string') : [],
     },
   };

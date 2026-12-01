@@ -4,7 +4,7 @@ import { AI_THEME_ID } from '../../core/shared/ai-theme';
 import { typographyProfiles } from '../../core/shared/typography';
 import { Icon } from '../ui';
 
-/** With two or more drafts: which two are shown side by side, and which one is chosen. */
+/** With two or more drafts: which two are shown side by side, which one is chosen, and removing one. */
 export function VariantHeadings({
   variants,
   pair,
@@ -13,6 +13,7 @@ export function VariantHeadings({
   letterOf,
   onPair,
   onSelect,
+  onRemove,
 }: {
   variants: DeckVariant[];
   pair: DeckVariant[];
@@ -21,6 +22,7 @@ export function VariantHeadings({
   letterOf: (variant: DeckVariant) => string;
   onPair: (ids: string[]) => void;
   onSelect: (variantId: string) => void;
+  onRemove: (variantId: string) => void;
 }) {
   return (
     <div className="variant-headings">
@@ -64,25 +66,26 @@ export function VariantHeadings({
               'この案を選ぶ'
             )}
           </button>
+          <button className="text-link" disabled={busy} onClick={() => onRemove(variant.id)}>
+            削除
+          </button>
         </div>
       ))}
     </div>
   );
 }
 
-/** The chosen draft's theme and fonts, and saving its design as a favourite (no AI). */
+/** The chosen draft's theme and fonts (no AI). */
 export function OutputStyle({
   deck,
   hasTemplate,
   busy,
   onTheme,
-  onSaveDesign,
 }: {
   deck?: DeckSpec;
   hasTemplate: boolean;
   busy: boolean;
   onTheme: (themeId: string, typographyId?: string) => void;
-  onSaveDesign: () => void;
 }) {
   return (
     <div className="output-style">
@@ -121,11 +124,7 @@ export function OutputStyle({
           ))}
         </select>
       </label>
-      <button className="button secondary small" disabled={busy} onClick={onSaveDesign}>
-        <Icon name="star" size={13} />
-        デザインを保存
-      </button>
-      <small>見た目の変更・デザインの保存にAIを呼び出しません。</small>
+      <small>見た目の変更にAIを呼び出しません。</small>
       {deck?.typographyId && (
         <p className="font-description">
           {typographyProfiles[deck.typographyId as keyof typeof typographyProfiles]?.description}

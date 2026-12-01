@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { DeckSpec, Outline } from '../core/shared/contracts.js';
+import type { Outline } from '../core/shared/contracts.js';
 import { SessionEngine } from '../core/engine.js';
 import { SettingsStore } from '../core/settings.js';
 import { emptyUsage, parseJsonResponse, type CompletionRequest } from '../core/providers.js';

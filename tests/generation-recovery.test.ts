@@ -360,7 +360,7 @@ test('authenticated HTTP generation exposes progress without raw partial text an
   await new Promise<void>(resolve => socket.close(() => resolve()));
   let server: ReturnType<typeof createServer> | undefined;
   try {
-    await settingsFor(dir, 3);
+    const settings = await settingsFor(dir, 3);
     const outline = demoOutline('HTTP再開', 'reading', [], 3),
       deck = demoDeck(outline);
     let calls = 0;
@@ -369,6 +369,7 @@ test('authenticated HTTP generation exposes progress without raw partial text an
       authToken: token,
       port,
       dataDir: dir,
+      settings,
       webRoot: dir,
       artifactRoot: path.join(dir, 'artifacts'),
       nativeAvailable: () => false,

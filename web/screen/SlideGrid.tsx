@@ -10,7 +10,6 @@ export interface SlideActions {
   onRefine?: (variantId: string, slideId: string) => void;
   onChart: (variantId: string, index: number) => void;
   onSources: (variantId: string, slideId: string) => void;
-  onSaveDesign: (variantId: string, slideId: string, index: number) => void;
   onRevise: (variant: DeckVariant, index: number) => void;
 }
 
@@ -98,15 +97,6 @@ export function SlideGrid({
                       出典 {slide.sources.length}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="icon-button"
-                    disabled={busy}
-                    aria-label={`${variant.label}のスライド ${index + 1}のデザインを保存`}
-                    onClick={() => actions.onSaveDesign(variant.id, slide.id, index)}
-                  >
-                    <Icon name="star" size={13} />
-                  </button>
                   <button
                     type="button"
                     className="icon-button"
