@@ -28,7 +28,7 @@ export interface FitDraft {
   force?: boolean;
 }
 
-/** Picks of the three directions and ratings of the decks made from them (see remember). */
+/** Picks of the three directions (see remember). */
 export const PROPOSAL_CHOICES_FILE = 'proposal-choices.jsonl';
 
 /** ceiling: after a reply was cut or broken, the batch size that failed is not tried again. */

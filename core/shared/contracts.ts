@@ -770,13 +770,6 @@ export interface RestoredPresentation {
   documents: DocumentInfo[];
   mode: OutputMode;
 }
-export interface Feedback {
-  sessionId: string;
-  variantId: string;
-  slideId?: string;
-  rating: number;
-  reason?: string;
-}
 
 export interface Theme {
   background: string;

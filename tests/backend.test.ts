@@ -197,15 +197,6 @@ test('session flow preserves clarification, uses grouped generation, refreshes v
       slides.map(({ layoutId, ...slide }) => slide);
     assert.deepEqual(content(session.variants[0].deck.slides), content(session.variants[1].deck.slides));
     assert.notEqual(session.variants[0].deck.themeId, session.variants[1].deck.themeId);
-    await engine.feedback({
-      sessionId: session.id,
-      variantId: session.variants[1].id,
-      rating: 5,
-      reason: 'SECRET DOCUMENT CONTENT',
-    });
-    const saved = await readFile(path.join(dir, 'preferences.jsonl'), 'utf8');
-    assert.doesNotMatch(saved, /SECRET|原文|A topic|学生/);
-    assert.equal(JSON.parse(saved.trim()).rating, 5);
     await assert.rejects(settings.update({ provider: 'claude', apiKey: 'secret-never-persist' }), /有料API/);
     await settings.update({ provider: 'chat', apiKey: 'secret-never-persist' });
     assert.doesNotMatch(await readFile(path.join(dir, 'settings.json'), 'utf8'), /secret-never-persist|apiKey/);

@@ -58,7 +58,6 @@ import { SessionStatus } from './screen/SessionStatus';
 import { OutputStyle, VariantHeadings } from './screen/DeckControls';
 import { SlideGrid } from './screen/SlideGrid';
 import { ExportBar, SourceExport } from './screen/ExportBar';
-import { FeedbackSection } from './screen/FeedbackSection';
 import { CompareDialog, TransmissionDialog } from './screen/Dialogs';
 import { deckBlanks } from '../core/shared/blanks';
 import { routeOf } from '../core/shared/route';
@@ -1088,22 +1087,6 @@ export default function App() {
       setNotice('このPCの履歴に保存しました。');
     });
   }
-  function feedback(rating: number, reasons: string[], saved: () => void) {
-    if (!session || !currentVariant || !rating) return;
-    void run('評価を保存しています', async signal => {
-      await api('/feedback', {
-        method: 'POST',
-        body: JSON.stringify({
-          sessionId: session.id,
-          variantId: currentVariant.id,
-          rating,
-          reason: reasons.join('、'),
-        }),
-        signal,
-      });
-      saved();
-    });
-  }
   function saveDesign(name: string) {
     if (!session || !saveDesignTarget) return;
     const target = saveDesignTarget;
@@ -1779,14 +1762,6 @@ export default function App() {
                     mode={currentVariant.deck.mode}
                     onApply={applyNotes}
                     onNotice={setNotice}
-                  />
-                )}
-                {currentVariant && (
-                  <FeedbackSection
-                    key={`${session.id}-${currentVariant.id}`}
-                    title={variants.length > 1 ? `${currentVariant.label}を評価` : 'この資料は、どうでしたか？'}
-                    busy={!!busy}
-                    onSubmit={feedback}
                   />
                 )}
               </section>

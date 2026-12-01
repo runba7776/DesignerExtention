@@ -4,7 +4,6 @@ import path from 'node:path';
 import {
   MAX_SLIDES,
   type ChoiceStats,
-  type Feedback,
   type RestoredPresentation,
   type Session,
   type Settings,
@@ -23,7 +22,7 @@ import type { SessionEngine } from '../engine.js';
 import type { SessionState } from './session-state.js';
 import { routeOf } from '../shared/route.js';
 
-/** Projects, history, favourite designs, feedback and rendering of saved work. */
+/** Projects, history, favourite designs and rendering of saved work. */
 export class LibraryService {
   constructor(private readonly engine: SessionEngine) {}
 
@@ -243,22 +242,6 @@ export class LibraryService {
     } catch {
       /* No layout history yet. */
     }
-    try {
-      const raw = await storage.readFile(path.join(this.engine.options.dataDir, 'preferences.jsonl'), 'utf8');
-      const recent = raw.split('\n').filter(Boolean).slice(-500);
-      const scores = Object.fromEntries(Object.keys(themes).map(id => [id, { sum: 0, count: 0 }]));
-      for (const line of recent) {
-        const item = JSON.parse(line);
-        if (Object.hasOwn(scores, item.theme) && typeof item.rating === 'number') {
-          scores[item.theme].sum += item.rating;
-          scores[item.theme].count++;
-        }
-      }
-      const average = (entry: { sum: number; count: number }) => (entry.sum + 9) / (entry.count + 3);
-      this.engine.preferredTheme = Object.keys(scores).sort((a, b) => average(scores[b]) - average(scores[a]))[0];
-    } catch {
-      /* No preference history on first launch. */
-    }
   }
   get(id: string): Session {
     return this.engine.state(id).session;
@@ -269,64 +252,6 @@ export class LibraryService {
   }
   delete(id: string) {
     this.engine.states.delete(id);
-  }
-
-  async feedback(input: Feedback) {
-    const state = this.engine.state(input.sessionId);
-    const variant = this.engine.variant(state, input.variantId);
-    if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5)
-      throw new AppError(400, '評価は1〜5で選んでください。');
-    const slide = input.slideId ? variant.deck.slides.find(slide => slide.id === input.slideId) : undefined;
-    if (input.slideId && !slide) throw new AppError(404, '評価対象のスライドがありません。');
-    // Free-form reasons may contain confidential text. Persist only an allowlisted category.
-    const categories: Record<string, string> = {
-      visibility: 'visibility',
-      logic: 'logic',
-      accuracy: 'accuracy',
-      見やすい: 'visibility',
-      見やすさ: 'visibility',
-      論理: 'logic',
-      論理の通りやすさ: 'logic',
-      説明の分かりやすさ: 'logic',
-      情報量: 'density',
-      '配色・雰囲気': 'theme',
-      正確さ: 'accuracy',
-      内容の正確さ: 'accuracy',
-    };
-    const reason =
-      [
-        ...new Set(
-          (typeof input.reason === 'string' ? input.reason : '')
-            .split('、')
-            .map(item => categories[item])
-            .filter(Boolean),
-        ),
-      ].join(',') || 'unspecified';
-    const record = {
-      version: 1,
-      timestamp: new Date().toISOString(),
-      mode: variant.deck.mode,
-      theme: variant.deck.themeId,
-      layouts: slide ? [slide.layoutId] : variant.deck.slides.map(slide => slide.layoutId),
-      rating: input.rating,
-      reason,
-    };
-    await storage.mkdir(this.engine.options.dataDir, { recursive: true });
-    await storage.appendFile(
-      path.join(this.engine.options.dataDir, 'preferences.jsonl'),
-      `${JSON.stringify(record)}\n`,
-      {
-        mode: 0o600,
-      },
-    );
-    // A rating of a deck made from one of the three directions also weighs that pick for later orders.
-    if (state.session.proposals?.chosen !== undefined && this.engine.route(state).drive !== 'sample')
-      await this.engine.planning.remember(state, { type: 'rating', rating: input.rating });
-    await this.loadPreferences();
-    return {
-      ok: true,
-      stored: '評価点・文法・配色・モードのみをローカル保存しました。資料・会話・自由記述は保存していません。',
-    };
   }
 
   /** Which AI's content and design people picked. Only AI names are stored, never slide text. */

@@ -369,14 +369,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       handler: ({ params, body }) => assist.respond(params.id, body?.response),
     },
     { method: 'POST', path: '/assist/:id/render', handler: ({ params }) => assist.render(params.id) },
-    {
-      method: 'POST',
-      path: '/feedback',
-      handler: ({ body }) => {
-        if (!body || typeof body.sessionId !== 'string') throw new AppError(400, '評価対象がありません。');
-        return engine.feedback(body);
-      },
-    },
   ];
 }
 

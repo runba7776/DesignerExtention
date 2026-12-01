@@ -86,7 +86,7 @@ export class SessionEngine {
 
   // The operations the routes call, by part.
 
-  // Projects, history, favourite designs, feedback and rendering of saved work.
+  // Projects, history, favourite designs and rendering of saved work.
   readonly listProjects = this.library.listProjects.bind(this.library);
   readonly createProject = this.library.createProject.bind(this.library);
   readonly updateProject = this.library.updateProject.bind(this.library);
@@ -107,7 +107,6 @@ export class SessionEngine {
   readonly get = this.library.get.bind(this.library);
   readonly resume = this.library.resume.bind(this.library);
   readonly delete = this.library.delete.bind(this.library);
-  readonly feedback = this.library.feedback.bind(this.library);
   readonly choiceStats = this.library.choiceStats.bind(this.library);
   readonly sourceReport = this.library.sourceReport.bind(this.library);
   readonly applyNotes = this.library.applyNotes.bind(this.library);
