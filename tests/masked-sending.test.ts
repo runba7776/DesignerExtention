@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Session } from '../core/shared/contracts.js';
 import { Masker } from '../core/shared/confidential.js';
 import { SettingsStore } from '../core/settings.js';
 import { SessionEngine } from '../core/engine.js';

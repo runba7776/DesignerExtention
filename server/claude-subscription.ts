@@ -90,7 +90,7 @@ export class ClaudeSubscription {
   private active = false;
   private activeController?: AbortController;
   private loginError = false;
-  constructor(private options: ClaudeSubscriptionOptions = {}) {
+  constructor(options: ClaudeSubscriptionOptions = {}) {
     this.cwd = options.cwd ?? path.join(root, 'runtime', 'subscription-claude');
     this.runner = options.runner ?? runClaude;
     this.env = { ...claudeEnvironment(options.env ?? process.env), CLAUDE_CONFIG_DIR: path.join(this.cwd, 'config') };

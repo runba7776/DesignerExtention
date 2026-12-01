@@ -150,11 +150,6 @@ test('with おまかせ the deck is coloured with the palette the AI chose; it c
     assert.ok(session.variants[0].deck.aiTheme);
     await engine.changeTheme(session.id, { themeId: AI_THEME_ID });
     assert.equal(session.variants[0].deck.themeId, AI_THEME_ID);
-    const favorite = await engine.saveDesign(session.id, {});
-    assert.equal(favorite.themeId, AI_THEME_ID);
-    assert.equal(favorite.palette!.accent, '#E4002B');
-    const pack = await engine.exportDesignPack(session.projectId!);
-    assert.equal((pack.designs[0] as any).palette.background, '#14161C');
     const reopened = await engine.restoreHistory(session.historyId!);
     assert.equal(reopened.session.variants[0].deck.aiTheme!.secondary, '#F2B33D');
     // Pages made again in the reopened deck are drawn and asked for in the AI colours, not a built-in theme's.

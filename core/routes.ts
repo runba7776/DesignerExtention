@@ -2,11 +2,9 @@ import type { SubscriptionService } from './shared/contracts.js';
 import { APP_VERSION } from './shared/contracts.js';
 import { DOCUMENT_LIMITS, type ParsedDocument } from './document-model.js';
 import { AppError } from './errors.js';
-import { aiKit } from './prompts.js';
 import type { SessionEngine } from './engine.js';
 import type { SettingsStore } from './settings.js';
 import type { ProjectStore } from './projects.js';
-import type { AssistService } from './assist.js';
 import type { SubscriptionControl } from './hosts.js';
 import { routeOf } from './shared/route.js';
 
@@ -17,7 +15,6 @@ export interface RouteContext {
   engine: SessionEngine;
   settings: SettingsStore;
   projects: ProjectStore;
-  assist: AssistService;
   documents: Map<string, { document: ParsedDocument; createdAt: number }>;
   nativeAvailable: () => boolean | Promise<boolean>;
   subscriptions?: SubscriptionControl;
@@ -44,7 +41,7 @@ function subscriptionService(value: unknown): SubscriptionService {
 const query = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 export function apiRoutes(ctx: RouteContext): Route[] {
-  const { engine, settings, projects, assist } = ctx;
+  const { engine, settings, projects } = ctx;
   const subscriptions = () => {
     if (!ctx.subscriptions)
       throw new AppError(
@@ -82,21 +79,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       method: 'DELETE',
       path: '/projects/:id/template',
       handler: ({ params }) => engine.setProjectTemplate(params.id, null),
-    },
-    {
-      method: 'GET',
-      path: '/projects/:id/design-pack',
-      headers: { 'Content-Disposition': 'attachment; filename="Designer-Extension-design-set.json"' },
-      handler: ({ params }) => engine.exportDesignPack(params.id),
-    },
-    {
-      method: 'POST',
-      path: '/projects/:id/design-pack',
-      handler: ({ params, body }) => {
-        if (new TextEncoder().encode(JSON.stringify(body ?? {})).length > 256 * 1024)
-          throw new AppError(413, '共有用デザイン設定は256 KB以内です。');
-        return engine.importDesignPack(params.id, body);
-      },
     },
     { method: 'GET', path: '/settings', handler: () => settings.get() },
     {
@@ -151,7 +133,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       path: '/subscriptions/:service/disconnect',
       handler: ({ params }) => subscriptions().disconnect(subscriptionService(params.service)),
     },
-    { method: 'GET', path: '/chat-tasks', handler: () => engine.listChatTasks() },
     {
       method: 'DELETE',
       path: '/documents/:id',
@@ -203,23 +184,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       handler: ({ params, body }) => engine.restoreHistory(params.id, body?.duplicate === true),
     },
     { method: 'DELETE', path: '/history/:id', handler: ({ params }) => engine.removeHistory(params.id) },
-    { method: 'GET', path: '/designs', handler: ({ query: q }) => engine.listDesigns(query(q.projectId)) },
-    {
-      method: 'POST',
-      path: '/designs/:id/vote',
-      handler: ({ params, body }) => engine.voteDesign(params.id, body?.delta ?? 1),
-    },
-    { method: 'DELETE', path: '/designs/:id', handler: ({ params }) => engine.removeDesign(params.id) },
-    {
-      method: 'POST',
-      path: '/sessions/:id/designs',
-      handler: ({ params, body }) => engine.saveDesign(params.id, body ?? {}),
-    },
-    {
-      method: 'POST',
-      path: '/sessions/:id/apply-design',
-      handler: ({ params, body }) => engine.applyDesign(params.id, body ?? {}),
-    },
     { method: 'POST', path: '/sessions/:id/save', handler: ({ params }) => engine.saveHistory(params.id) },
     {
       method: 'POST',
@@ -278,54 +242,19 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       path: '/sessions/:id/chat-response',
       handler: ({ params, body }) => engine.chatResponse(params.id, body ?? {}),
     },
-    { method: 'POST', path: '/sessions/:id/chat-full', handler: ({ params }) => engine.useFullInstruction(params.id) },
-    { method: 'GET', path: '/ai-kit', handler: () => aiKit() },
     { method: 'POST', path: '/sessions/:id/chat-cancel', handler: ({ params }) => engine.cancelChat(params.id) },
     { method: 'POST', path: '/sessions/:id/variants', handler: ({ params }) => engine.variants(params.id) },
-    {
-      method: 'POST',
-      path: '/sessions/:id/alternate',
-      handler: ({ params, body }) => engine.alternate(params.id, body),
-    },
-    { method: 'POST', path: '/sessions/:id/combine', handler: ({ params, body }) => engine.combine(params.id, body) },
     {
       method: 'DELETE',
       path: '/sessions/:id/variants/:variantId',
       handler: ({ params }) => engine.removeVariant(params.id, params.variantId),
     },
-    { method: 'GET', path: '/choices', handler: () => engine.choiceStats() },
     {
       method: 'POST',
       path: '/sessions/:id/design-request',
       handler: ({ params, body }) => engine.requestDesign(params.id, body),
     },
     { method: 'GET', path: '/send-log', handler: () => engine.sendLog() },
-    {
-      method: 'POST',
-      path: '/sessions/:id/refresh',
-      handler: ({ params, body }) => {
-        const ids = body?.documentIds;
-        if (
-          !Array.isArray(ids) ||
-          !ids.length ||
-          ids.length > DOCUMENT_LIMITS.files ||
-          ids.some((id: unknown) => typeof id !== 'string') ||
-          new Set(ids).size !== ids.length
-        )
-          throw new AppError(400, '新しい期の資料を重複なしで1〜8件選んでください。');
-        const selected = ids.map((id: string) => {
-          const item = ctx.documents.get(id);
-          if (!item) throw new AppError(404, '資料が見つかりません。もう一度読み込んでください。');
-          return item.document;
-        });
-        return engine.refreshPlan(params.id, { variantId: body?.variantId }, selected);
-      },
-    },
-    {
-      method: 'POST',
-      path: '/sessions/:id/refresh/apply',
-      handler: ({ params, body }) => engine.refreshApply(params.id, body ?? {}),
-    },
     {
       method: 'POST',
       path: '/sessions/:id/theme',
@@ -358,28 +287,8 @@ export function apiRoutes(ctx: RouteContext): Route[] {
     },
     {
       method: 'POST',
-      path: '/sessions/:id/notes',
-      handler: ({ params, body }) => engine.applyNotes(params.id, body ?? {}),
-    },
-    {
-      method: 'POST',
       path: '/sessions/:id/references',
       handler: ({ params, body }) => engine.setReferencesSlide(params.id, body ?? {}),
-    },
-    { method: 'POST', path: '/assist', handler: ({ body }) => assist.start(body) },
-    {
-      method: 'POST',
-      path: '/assist/:id/response',
-      handler: ({ params, body }) => assist.respond(params.id, body?.response),
-    },
-    { method: 'POST', path: '/assist/:id/render', handler: ({ params }) => assist.render(params.id) },
-    {
-      method: 'POST',
-      path: '/feedback',
-      handler: ({ body }) => {
-        if (!body || typeof body.sessionId !== 'string') throw new AppError(400, '評価対象がありません。');
-        return engine.feedback(body);
-      },
     },
   ];
 }

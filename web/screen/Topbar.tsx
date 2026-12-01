@@ -1,6 +1,6 @@
 import { Icon } from '../ui';
 
-/** The bar at the top: the project, history, favourite designs, the layout catalogue, and where the AI runs. */
+/** The bar at the top: the project, history, the layout catalogue, and where the AI runs. */
 export function Topbar({
   projectName,
   locked,
@@ -9,7 +9,6 @@ export function Topbar({
   providerLabel,
   onProjects,
   onHistory,
-  onDesigns,
   onLayouts,
   onSettings,
 }: {
@@ -23,7 +22,6 @@ export function Topbar({
   providerLabel: string;
   onProjects: () => void;
   onHistory: () => void;
-  onDesigns: () => void;
   onLayouts: () => void;
   onSettings: () => void;
 }) {
@@ -49,10 +47,6 @@ export function Topbar({
         </button>
         <button className="button ghost small" disabled={locked || updateRequired} onClick={onHistory}>
           履歴
-        </button>
-        <button className="button ghost small" disabled={locked || updateRequired} onClick={onDesigns}>
-          <Icon name="star" size={13} />
-          お気に入り
         </button>
         <button className="button ghost small" onClick={onLayouts}>
           構図一覧

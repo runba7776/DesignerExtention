@@ -96,11 +96,6 @@ export interface ProjectProfile {
   template?: TemplateTheme;
   privacy?: ProjectPrivacy;
 }
-/** A ChatGPT/Claude project the user prepared with the AI kit (kitVersion). */
-export interface ChatProjectLink {
-  url: string;
-  kitVersion: string;
-}
 export interface Settings {
   provider: ProviderKind;
   model: string;
@@ -118,10 +113,7 @@ export interface Settings {
   imageSearch?: boolean;
   chatService?: ChatService;
   subscriptionService?: SubscriptionService;
-  preferredDesignId?: string;
   activeProjectId?: string;
-  chatProjects?: Partial<Record<ChatService, ChatProjectLink>>;
-  chatOpenIn?: 'browser' | 'app';
   designMode?: DesignMode;
   localModel?: string;
   targets?: AiTarget[];
@@ -579,9 +571,9 @@ export interface RenderResult {
   /** Only from PowerPoint (the browser version cannot measure the drawn text). */
   issues?: LayoutIssue[];
 }
-/** Where a draft came from: an AI, a restyle of another draft, or a combination of drafts. */
+/** Where a draft came from: an AI, or a restyle of another draft. */
 export interface VariantOrigin {
-  kind: 'ai' | 'restyle' | 'combined' | 'refresh';
+  kind: 'ai' | 'restyle';
   ai?: string;
   parents?: string[];
   notes?: string[];
@@ -593,16 +585,6 @@ export interface DeckVariant {
   render?: RenderResult;
   origin?: VariantOrigin;
 }
-/** A per-slide choice when combining drafts: whose content, whose design. */
-export interface CombinePick {
-  content: string;
-  design: string;
-}
-export interface ChoiceStats {
-  decisions: number;
-  content: Record<string, number>;
-  design: Record<string, number>;
-}
 export interface RepairReport {
   status: 'recovered' | 'stopped';
   retries: number;
@@ -610,7 +592,6 @@ export interface RepairReport {
   steps: { reason: string; adjustment: string }[];
   changes?: string[];
 }
-export type AssistTask = 'slide-visualize' | 'slide-chart' | 'slide-summarize' | 'rehearsal';
 /** What a design-only request sends and how it was checked (kept with the hand-off and in the local send record). */
 export interface PrivacyCheck {
   level: 'structure' | 'topic' | 'masked';
@@ -638,79 +619,18 @@ export interface SendRecord {
 export interface ChatHandoff {
   privacy?: PrivacyCheck;
   requestId: string;
-  task: 'plan' | 'generate' | 'revise' | 'summarize' | 'design' | AssistTask;
+  task: 'plan' | 'generate' | 'revise' | 'summarize' | 'design';
   service: ChatService;
   serviceUrl?: string;
   instruction: string;
-  instructionMode?: 'full' | 'project';
-  projectStale?: boolean;
   validationIssues?: string[];
   completedSlides?: number;
   totalSlides?: number;
   slideId?: string;
 }
-/** Recurring report: where a number was found, in the previous or the new documents. */
-export interface RefreshPlace {
-  documentId: string;
-  documentName: string;
-  locator: string;
-  label: string;
-  excerpt?: string;
-}
-/** One number on a slide and its value in the new documents. Matching is local and
- * by the item the number belongs to (row/column label or the words before it);
- * nothing is sent to an AI. start/end locate the number inside a text field. */
-export interface RefreshEntry {
-  id: string;
-  slideId: string;
-  page: number;
-  path: string;
-  start?: number;
-  end?: number;
-  where: string;
-  context: string;
-  before: string;
-  after: string;
-  status: 'changed' | 'same' | 'review' | 'missing';
-  basis?: RefreshPlace;
-  previous?: RefreshPlace;
-  candidates?: { value: string; basis: RefreshPlace }[];
-  note?: string;
-}
-/** A sentence whose numbers changed and whose wording ("増益", "上回る") may no longer be true. */
-export interface RefreshText {
-  id: string;
-  slideId: string;
-  page: number;
-  path: string;
-  where: string;
-  before: string;
-  reason: string;
-}
-export interface RefreshPlan {
-  id: string;
-  variantId: string;
-  title: string;
-  documents: { id: string; name: string }[];
-  previousDocuments: string[];
-  entries: RefreshEntry[];
-  texts: RefreshText[];
-  counts: { changed: number; same: number; review: number; missing: number };
-}
-/** Kept with a refreshed deck: what changed from the previous report, for the marks in the preview. */
-export interface RefreshSummary {
-  at: string;
-  from: string;
-  documents: string[];
-  previousDocuments: string[];
-  changes: { slideId: string; page: number; where: string; before: string; after: string; kind: 'text' | 'value' }[];
-  edited: number;
-  unresolved: number;
-}
 export interface Session {
   targets?: AiTarget[];
   sendScope?: SendScope;
-  refresh?: RefreshSummary;
   id: string;
   phase: 'clarifying' | 'outline' | 'ready';
   messages: ChatMessage[];
@@ -759,32 +679,10 @@ export interface HistoryVersion {
   title: string;
   slides: number;
 }
-/** Only reusable visual style is saved here; slide text and source documents are excluded. */
-export interface DesignEntry {
-  id: string;
-  name: string;
-  mode: OutputMode;
-  themeId: string;
-  palette?: Theme;
-  typographyId?: string;
-  layoutIds: string[];
-  createdAt: string;
-  updatedAt: string;
-  votes: number;
-  projectId?: string;
-  thumbnail?: string;
-}
 export interface RestoredPresentation {
   session: Session;
   documents: DocumentInfo[];
   mode: OutputMode;
-}
-export interface Feedback {
-  sessionId: string;
-  variantId: string;
-  slideId?: string;
-  rating: number;
-  reason?: string;
 }
 
 export interface Theme {
@@ -981,42 +879,6 @@ export interface RenderDocument {
   themeColors?: string[];
 }
 
-/** Text of a slide in the open presentation, read through Office.js. */
-export interface OpenSlideShape {
-  id: string;
-  name?: string;
-  text: string;
-}
-export interface OpenSlideContent {
-  slideId?: string;
-  index?: number;
-  title?: string;
-  shapes: OpenSlideShape[];
-}
-export interface RehearsalSlide {
-  id: string;
-  title: string;
-  text: string;
-  seconds?: number;
-}
-export interface RehearsalPlan {
-  totalSeconds: number;
-  slides: { id: string; title: string; seconds: number; notes: string }[];
-  questions: { question: string; answer: string }[];
-  generated: 'ai' | 'local';
-}
-export type AssistResult =
-  | { kind: 'slide'; slide: SlideSpec; deck: DeckSpec }
-  | { kind: 'summary'; shapes: { id: string; before: string; text: string }[] }
-  | { kind: 'rehearsal'; plan: RehearsalPlan };
-export interface AssistState {
-  requestId: string;
-  task: AssistTask;
-  status: 'handoff' | 'done';
-  handoff?: ChatHandoff;
-  result?: AssistResult;
-  usage?: Usage;
-}
 /** Per-slide citations with the original extracted text, and whether each
  * number on the slide appears in that cited text. Computed locally. */
 export interface SourceCheck {

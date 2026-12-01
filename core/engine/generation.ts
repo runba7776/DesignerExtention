@@ -18,13 +18,12 @@ import { completeSlidePrefix } from '../partial-generation.js';
 import { repairReason } from '../repair-policy.js';
 import { fitProblems, applySummaries, assertTextFits } from '../text-fit.js';
 import { diversifyDeck, improveTextFit } from '../shared/layout-selection.js';
-import { applySavedDesign } from '../design-application.js';
 import { deckBlanks, fillBlanks } from '../shared/blanks.js';
 import { makingNames, writerName } from '../shared/route.js';
 import type { SessionEngine } from '../engine.js';
 import type { FitDraft, GenerationDraft, AiRun, SessionState } from './session-state.js';
 import type { Session } from '../shared/contracts.js';
-import { GENERATION_CALL_LIMIT, MAX_VARIANTS, SESSION_CALL_LIMIT } from './session-state.js';
+import { GENERATION_CALL_LIMIT, SESSION_CALL_LIMIT } from './session-state.js';
 import { sameContent, knownTheme, continued, factValues, plainOutline, deckFindings } from './helpers.js';
 
 /** One page the AI could not get right, and what is known about it. cause: content (the AI's page did not pass)
@@ -77,19 +76,13 @@ export class GenerationService {
           this.engine.chat.prepareChatGeneration(state, outline);
           return state.session;
         }
-        let value: unknown,
-          extras: Promise<void> = Promise.resolve();
+        let value: unknown;
         if (this.engine.route(state).drive === 'sample') value = demoDeck(outline);
         else {
           this.prepareDraft(state, outline);
           const draft = state.draft!;
-          // Other AIs chosen at creation write their drafts of the same outline at the same time.
-          extras = this.startExtras(state, outline);
           const stopped = await this.writePages(state, outline, draft);
-          if (stopped) {
-            await extras;
-            return this.generationRecovery(state, outline, 'content', stopped.canRetry);
-          }
+          if (stopped) return this.generationRecovery(state, outline, 'content', stopped.canRetry);
           value = {
             id: 'draft',
             title: outline.title,
@@ -98,9 +91,9 @@ export class GenerationService {
             slides: draft.slides,
           };
         }
-        const fitted = await this.finishText(state, outline, value, force, extras);
+        const fitted = await this.finishText(state, outline, value, force);
         if (!('deck' in fitted)) return fitted.stopped;
-        await this.finishDeck(state, outline, fitted.deck, extras);
+        await this.finishDeck(state, outline, fitted.deck);
         return state.session;
       },
       true,
@@ -152,7 +145,6 @@ export class GenerationService {
     outline: Outline,
     written: unknown,
     force: boolean,
-    extras: Promise<void>,
   ): Promise<{ deck: DeckSpec } | { stopped: Session }> {
     let deck!: DeckSpec,
       value = written;
@@ -170,8 +162,6 @@ export class GenerationService {
       const typography = state.settings.typographyId;
       deck.typographyId =
         typography && typography !== 'auto' ? typography : (outline.typographyId ?? deck.typographyId);
-      if (state.settings.preferredDesignId && state.design)
-        deck = applySavedDesign(deck, state.design, false, this.engine.pages.templateTheme(state)).deck;
       const draft = state.draft;
       if (draft && !draft.fit)
         draft.fit = { deck: improveTextFit(deck), batchSize: READING_BATCH_SIZE, singleFailures: 0 };
@@ -199,7 +189,6 @@ export class GenerationService {
             value = { ...(value as object), themeId: draft.themeId, slides: draft.slides };
             continue;
           }
-          await extras;
           return {
             stopped: this.generationRecovery(
               state,
@@ -217,13 +206,11 @@ export class GenerationService {
     }
     return { deck };
   }
-  /** The finished deck as the session's first variant, with the other AIs' drafts and designs, then the look at the
-   * drawn pages or the app's own findings. */
-  private async finishDeck(state: SessionState, outline: Outline, fitted: DeckSpec, extras: Promise<void>) {
+  /** The finished deck as the session's first variant, with the cloud AI's design when the content stays on this PC,
+   * then the look at the drawn pages or the app's own findings. */
+  private async finishDeck(state: SessionState, outline: Outline, fitted: DeckSpec) {
     let deck = fitted;
     deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-    if (state.settings.preferredDesignId && state.design)
-      deck = applySavedDesign(deck, state.design, true, this.engine.pages.templateTheme(state)).deck;
     assertTextFits(deck);
     state.session.outline = outline;
     const ai = writerName(this.engine.route(state), state.settings.subscriptionService);
@@ -234,11 +221,7 @@ export class GenerationService {
       origin: { kind: 'ai', ai },
     };
     state.session.variants = [main];
-    await extras;
-    for (const variant of state.extras?.ready ?? [])
-      if (state.session.variants.length < MAX_VARIANTS) state.session.variants.push(variant);
-    for (const failure of state.extras?.failed ?? []) state.session.warnings.push(failure);
-    // Content written on this PC; each chosen cloud AI receives only the skeleton for its design.
+    // Content written on this PC; the chosen cloud AI receives only the skeleton for its design.
     if (state.sendScope === 'design')
       await Promise.all(
         (state.targets ?? [])
@@ -290,12 +273,11 @@ export class GenerationService {
     else if (findings.length) state.session.reviewHints = findings.map(f => ({ ...f, severity: 'medium' as const }));
     delete state.session.recovery;
     delete state.draft;
-    delete state.extras;
     await this.engine.rememberLayouts(deck, state.session);
     const others = state.session.variants.slice(1).map(v => v.label);
     state.session.messages.push({
       role: 'assistant',
-      text: `${deck.slides.length}枚を作成しました。${others.length ? `${others.join('・')}の案も同じ構成で作りました。並べて比べたり、ページごとに組み合わせたりできます。` : ''}${state.session.polish?.state === 'pending' ? '続けて、描画したページを画像で見直して仕上げます。その間も資料を確認できます。' : 'サムネイルで確認し、必要なら対象のスライドに修正を指示してください。'}${state.session.reviewHints?.length ? `直したほうがよい点を「確認のヒント」に${state.session.reviewHints.length}件載せています。` : ''}${deckBlanks(deck).length ? `まだ決まっていない事実は［　］の記入欄にしています（${deckBlanks(deck).length}項目）。「記入欄」から入力すると、資料全体に反映します。` : ''}`,
+      text: `${deck.slides.length}枚を作成しました。${others.length ? `${others.join('・')}の案も同じ構成で作りました。並べて比べられます。` : ''}${state.session.polish?.state === 'pending' ? '続けて、描画したページを画像で見直して仕上げます。その間も資料を確認できます。' : 'サムネイルで確認し、必要なら対象のスライドに修正を指示してください。'}${state.session.reviewHints?.length ? `直したほうがよい点を「確認のヒント」に${state.session.reviewHints.length}件載せています。` : ''}${deckBlanks(deck).length ? `まだ決まっていない事実は［　］の記入欄にしています（${deckBlanks(deck).length}項目）。「記入欄」から入力すると、資料全体に反映します。` : ''}`,
     });
   }
 
@@ -655,35 +637,6 @@ export class GenerationService {
       notes: '',
       sources: [],
     };
-  }
-  /** Other AIs chosen at creation write their own drafts of the same outline while the
-   * main draft is written. A failed one is reported and never stops the main draft. */
-  private startExtras(state: SessionState, outline: Outline): Promise<void> {
-    const targets = state.sendScope === 'design' ? [] : (state.targets ?? []).slice(1);
-    if (!targets.length || state.extras?.started) return Promise.resolve();
-    const extras = (state.extras = { started: true, ready: [] as DeckVariant[], failed: [] as string[] });
-    return Promise.all(
-      targets.map(async target => {
-        const run = this.engine.ai.newRun(state, target);
-        try {
-          const deck = await this.draftFor(state, outline, run);
-          extras.ready.push({
-            id: randomUUID(),
-            label: run.label,
-            deck,
-            origin: {
-              kind: 'ai',
-              ai: run.label,
-              ...(run.notes.length ? { notes: run.notes.map(n => `自動で対処：${n}`) } : {}),
-            },
-          });
-        } catch (error) {
-          extras.failed.push(
-            `${run.label}の案は作成できませんでした（${error instanceof AppError ? error.message : '接続または応答の不備'}）。`,
-          );
-        }
-      }),
-    ).then(() => undefined);
   }
   /** A whole draft of the outline by one chosen AI, checked and fitted like the main one. */
   async draftFor(state: SessionState, outline: Outline, run: AiRun): Promise<DeckSpec> {

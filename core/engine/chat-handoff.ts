@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import {
   FREE_CHAT_BATCH_SIZE,
   CHAT_GENERATION_BATCH_SIZE,
   CHAT_READING_BATCH_SIZE,
   READING_BATCH_SIZE,
   OUTLINE_PROPOSALS,
-  type ChatService,
   type DeckSpec,
   type Outline,
   type Session,
@@ -14,13 +12,12 @@ import {
 } from '../shared/contracts.js';
 import { documentContext } from '../document-model.js';
 import { AppError } from '../errors.js';
-import { aiKitVersion, systemPrompt, type ModelTask } from '../prompts.js';
+import { systemPrompt, type ModelTask } from '../prompts.js';
 import { validateDeck, validateOutline, validatePlanResponse, validateSlide } from '../validation.js';
 import { repairReason } from '../repair-policy.js';
 import { fitProblems, applySummaries, assertTextFits } from '../text-fit.js';
 import { candidateLayoutIds, diversifyDeck, improveTextFit } from '../shared/layout-selection.js';
 import { prepareChatHandoff, parseChatResponse } from '../chat-handoff.js';
-import { applySavedDesign } from '../design-application.js';
 import { fillBlanks } from '../shared/blanks.js';
 import type { SessionEngine } from '../engine.js';
 import type { ChatDraft, SessionState } from './session-state.js';
@@ -62,23 +59,9 @@ export class ChatHandoffService {
     };
     this.exposeChat(state);
   }
-  prepareChatGeneration(
-    state: SessionState,
-    outline: Outline,
-    issues?: string[],
-    correctionCode?: string,
-    start?: { purpose: 'generate' | 'alternate'; service?: ChatService },
-  ) {
+  prepareChatGeneration(state: SessionState, outline: Outline, issues?: string[], correctionCode?: string) {
     this.engine.checkChatMode(state);
-    const purpose = start?.purpose ?? (state.chat?.purpose === 'alternate' ? 'alternate' : 'generate'),
-      service = start?.service ?? (purpose === 'alternate' ? state.chat?.service : undefined);
-    const key = JSON.stringify({
-      outline,
-      messages: state.session.messages,
-      settings: state.settings,
-      purpose,
-      service,
-    });
+    const key = JSON.stringify({ outline, messages: state.session.messages, settings: state.settings });
     if (state.draft?.key !== key)
       state.draft = {
         key,
@@ -97,10 +80,8 @@ export class ChatHandoffService {
     if (!targetSlides.length)
       throw new AppError(409, '本文は作成済みです。現在表示されている文字量調整の指示を使用してください。');
     state.chat = {
-      full: state.chat?.full,
       task: 'generate',
-      purpose,
-      ...(service ? { service } : {}),
+      purpose: 'generate',
       targetIds: targetSlides.map(s => s.id),
       payload: {
         outline,
@@ -126,14 +107,7 @@ export class ChatHandoffService {
           ? [request.targetSlide?.layoutId]
           : undefined;
     const current = this.engine.options.settings.get(),
-      service = pending.service ?? current.chatService ?? 'chatgpt',
-      link = current.chatProjects?.[service];
-    const projectMode =
-      !!link &&
-      link.kitVersion === aiKitVersion() &&
-      !pending.full &&
-      pending.task !== 'summarize' &&
-      this.engine.pages.freeDesign(state);
+      service = pending.service ?? current.chatService ?? 'chatgpt';
     const candidateIds = selected ? candidateLayoutIds(selected) : undefined;
     const masker = this.engine.ai.masking(state);
     state.session.chatHandoff = prepareChatHandoff({
@@ -155,16 +129,12 @@ export class ChatHandoffService {
                   '\n\n## 伏せ字について\nこのメッセージの資料・指示・会話では、社名・指定された語・連絡先・数値を【社名1】【語1】【連絡先1】【数値1】のような伏せ字にしています。伏せ字は、そのままの形で文章・見出し・出典の引用に使い、分解・計算・推測をしません。グラフの値には、資料にある数値の伏せ字（【数値n】の形）を文字列のまま書きます。アプリがこのPCで元の語と数値に戻します。'
               : (text: string) => text)(
               systemPrompt(pending.task as ModelTask, candidateIds, {
-                mode: projectMode ? 'project' : 'full',
                 oneShot: request.oneShot === true,
                 ...this.engine.pages.designOptions(state, request.outline),
                 ...(pending.task === 'plan' && request.proposals ? { proposals: request.proposals } : {}),
               }),
             ),
           }),
-      serviceUrl: link?.url,
-      instructionMode: projectMode ? 'project' : 'full',
-      projectStale: !!link && link.kitVersion !== aiKitVersion(),
       content: (masker ? <T>(value: T) => masker.maskDeep(value) : <T>(value: T) => value)({
         mode: state.settings.mode,
         projectContext: { audience: state.project.audience, designAndWritingGuidance: state.project.guidance },
@@ -421,22 +391,6 @@ export class ChatHandoffService {
       false,
     );
   }
-  /** Uses the self-contained instruction for the current request, e.g. when the
-   * chat could not read the project's catalog file. */
-  async useFullInstruction(id: string) {
-    return this.engine.lock(
-      id,
-      async state => {
-        this.engine.checkChatMode(state);
-        if (!state.chat || !state.session.chatHandoff) throw new AppError(409, '切り替えるAIへの指示がありません。');
-        if (state.chat.task === 'design') throw new AppError(409, 'デザインだけの依頼は、常に完全な指示です。');
-        state.chat.full = true;
-        this.exposeChat(state, state.session.chatHandoff.validationIssues);
-        return state.session;
-      },
-      false,
-    );
-  }
   /** Outline and every slide returned at once (manual chat, "一度に作る"). The
    * same validation as the batch path applies; nothing is accepted partially. */
   private async acceptOneShot(state: SessionState, pending: ChatDraft, raw: { outline?: unknown; deck?: any }) {
@@ -486,8 +440,6 @@ export class ChatHandoffService {
   async finishChatDeck(state: SessionState, deck: DeckSpec, pending: ChatDraft) {
     if (pending.purpose === 'generate' && state.session.outline)
       deck = fillBlanks(deck, factValues(state.session.outline)).deck;
-    if (pending.purpose === 'generate' && state.settings.preferredDesignId && state.design)
-      deck = applySavedDesign(deck, state.design, false, this.engine.pages.templateTheme(state)).deck;
     const problems = fitProblems(deck).slice(0, READING_BATCH_SIZE);
     if (problems.length) {
       state.chat = { ...pending, task: 'summarize', payload: { slides: problems }, summaryDeck: deck };
@@ -535,19 +487,8 @@ export class ChatHandoffService {
           text: `AIの返答を検証し、${changes.length ? changes.join('・') : '内容（変更なし）'}を反映しました。外部APIの呼び出しはありません。`,
         },
       );
-    } else if (pending.purpose === 'alternate') {
-      deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-      assertTextFits(deck);
-      const ai = chatServiceName(pending.service ?? 'other');
-      state.session.variants.push({ id: randomUUID(), label: ai, deck, origin: { kind: 'ai', ai } });
-      state.session.messages.push({
-        role: 'assistant',
-        text: `${ai}の案を追加しました。同じページを並べて比べ、ページごとに内容とデザインを組み合わせられます。`,
-      });
     } else {
       deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-      if (state.settings.preferredDesignId && state.design)
-        deck = applySavedDesign(deck, state.design, true, this.engine.pages.templateTheme(state)).deck;
       assertTextFits(deck);
       const ai = chatServiceName(
         state.chat?.service ??

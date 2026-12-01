@@ -26,7 +26,7 @@ import { repairReason } from '../repair-policy.js';
 import { TEMPLATE_THEME_ID } from '../shared/themes.js';
 import type { SessionEngine } from '../engine.js';
 import type { SessionState } from './session-state.js';
-import { PROPOSAL_CHOICES_FILE, MAX_VARIANTS, SESSION_CALL_LIMIT } from './session-state.js';
+import { PROPOSAL_CHOICES_FILE, SESSION_CALL_LIMIT } from './session-state.js';
 import { darkPalette, chatServiceName, settingsFor } from './helpers.js';
 import { routeOf } from '../shared/route.js';
 
@@ -109,7 +109,6 @@ export class PlanningService {
       subscriptionBinding,
       busy: false,
       createdAt: Date.now(),
-      design: await this.engine.library.preferredDesign(settings, project.id, session.warnings),
     };
     this.engine.states.set(session.id, state);
     try {
@@ -155,17 +154,18 @@ export class PlanningService {
     if (!routeOf(settings.provider).choosesTargets)
       throw new AppError(400, '作成するAIを選べるのは、月額版での自動作成かローカルLLMを使う設定のときです。');
     const targets = input.targets;
-    if (
-      !Array.isArray(targets) ||
-      !targets.length ||
-      targets.length > MAX_VARIANTS ||
-      targets.some(t => t !== 'claude' && t !== 'chatgpt' && t !== 'local') ||
-      new Set(targets).size !== targets.length
-    )
-      throw new AppError(400, `作成するAIを1〜${MAX_VARIANTS}つ選んでください。`);
     const scope = input.sendScope ?? (project.privacy?.mode === 'masked' ? 'masked' : 'full');
     if (scope !== 'full' && scope !== 'masked' && scope !== 'design')
       throw new AppError(400, '外部のAIに送る内容を選んでください。');
+    // One AI writes; keeping the content on this PC takes the local LLM and one cloud AI for the design.
+    if (
+      !Array.isArray(targets) ||
+      !targets.length ||
+      targets.length > (scope === 'design' ? 2 : 1) ||
+      targets.some(t => t !== 'claude' && t !== 'chatgpt' && t !== 'local') ||
+      new Set(targets).size !== targets.length
+    )
+      throw new AppError(400, '作成するAIを1つ選んでください。');
     const cloud = targets.filter((t): t is SubscriptionService => t !== 'local');
     if (targets.includes('local') && !settingsFor(settings, 'local').model)
       throw new AppError(400, '設定でローカルLLMの接続先とモデル名を登録してください。', 'LOCAL_MODEL_REQUIRED');
@@ -433,12 +433,11 @@ export class PlanningService {
       false,
     );
   }
-  /** What is kept of a pick of the three directions and of the rating of the deck made from it: numbers
-   * and yes/no only, per project and session. No text of the request, the outline or the deck. */
+  /** What is kept of a pick of the three directions: numbers and yes/no only, per project and session.
+   * No text of the request, the outline or the deck. */
   async remember(
     state: SessionState,
-    entry:
-      { type: 'choice'; typicality: number; dark: boolean; recommended: boolean } | { type: 'rating'; rating: number },
+    entry: { type: 'choice'; typicality: number; dark: boolean; recommended: boolean },
   ) {
     try {
       await storage.mkdir(this.engine.options.dataDir, { recursive: true });
@@ -451,7 +450,7 @@ export class PlanningService {
       /* The order of later directions simply stays as the AI gave it. */
     }
   }
-  /** Earlier picks in this project, the last one per session, with that session's last rating. */
+  /** Earlier picks in this project, the last one per session. */
   private async proposalHistory(projectId: string) {
     let rows: any[] = [];
     try {
@@ -469,11 +468,8 @@ export class PlanningService {
     } catch {
       return [];
     }
-    const ratings = new Map<string, number>(),
-      picks = new Map<string, { typicality: number; dark: boolean; recommended: boolean }>();
+    const picks = new Map<string, { typicality: number; dark: boolean; recommended: boolean }>();
     for (const row of rows) {
-      if (row?.type === 'rating' && typeof row.session === 'string' && Number.isInteger(row.rating))
-        ratings.set(row.session, row.rating);
       if (
         row?.type === 'choice' &&
         row.project === projectId &&
@@ -486,25 +482,22 @@ export class PlanningService {
           recommended: row.recommended === true,
         });
     }
-    return [...picks].map(([session, pick]) => ({ ...pick, rating: ratings.get(session) }));
+    return [...picks.values()];
   }
   /** Orders the directions by the user's earlier picks in this project: how typical the picked ones were,
-   * light or dark, and whether the AI's recommendation was taken. A pick whose deck was rated well counts
-   * more, one rated poorly less. From two earlier picks on; the AI's recommendation stays marked. */
+   * light or dark, and whether the AI's recommendation was taken. From two earlier picks on; the AI's
+   * recommendation stays marked. */
   async orderProposals(state: SessionState, set: ProposalSet): Promise<ProposalSet> {
     const history = await this.proposalHistory(state.project.id);
     if (history.length < 2 || set.items.length < 2) return set;
-    const weight = (rating?: number) => (rating === undefined ? 1 : rating >= 4 ? 2 : rating === 3 ? 1 : 0.4);
-    let total = 0,
-      typical = 0,
+    const total = history.length;
+    let typical = 0,
       dark = 0,
       followed = 0;
     for (const pick of history) {
-      const w = weight(pick.rating);
-      total += w;
-      typical += w * pick.typicality;
-      dark += w * (pick.dark ? 1 : 0);
-      followed += w * (pick.recommended ? 1 : 0);
+      typical += pick.typicality;
+      dark += pick.dark ? 1 : 0;
+      followed += pick.recommended ? 1 : 0;
     }
     const preferredTypicality = typical / total,
       preferredDark = dark / total,

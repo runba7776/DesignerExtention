@@ -14,9 +14,7 @@ import type { Provider } from './providers.js';
 import { SettingsStore } from './settings.js';
 import type { HtmlLayout } from './hosts.js';
 import type { ImageStore } from './hosts.js';
-import { DesignLibraryStore } from './design-library.js';
 import { ProjectStore } from './projects.js';
-import { fillBlanks } from './shared/blanks.js';
 import { AiCalls } from './engine/ai-calls.js';
 import { PageRules } from './engine/page-rules.js';
 import { LibraryService } from './engine/library.js';
@@ -28,7 +26,6 @@ import { RevisionService } from './engine/revision.js';
 import { ChatHandoffService } from './engine/chat-handoff.js';
 import { DraftService } from './engine/drafts.js';
 import { DesignRequestService } from './engine/design-requests.js';
-import { RefreshService } from './engine/refresh.js';
 import type { AiRun, SessionState } from './engine/session-state.js';
 import { routeOf, type Route } from './shared/route.js';
 
@@ -52,7 +49,7 @@ export interface EngineOptions {
 }
 
 /** One open presentation per session: the public operations used by the routes, carried out by the parts in
- * core/engine/ (planning, generation, review, chat hand-off, drafts, design requests, refresh, revision, library,
+ * core/engine/ (planning, generation, review, chat hand-off, drafts, design requests, revision, library,
  * sample), with AI calls in ai-calls.ts and the page rules in page-rules.ts. */
 export class SessionEngine {
   // The open presentations and the stores, used by the parts.
@@ -60,7 +57,6 @@ export class SessionEngine {
   preferredTheme = 'paper';
   recentLayouts: string[] = [];
   readonly history: HistoryStore;
-  readonly designs: DesignLibraryStore;
   readonly projects: ProjectStore;
 
   // The parts of the work (core/engine/).
@@ -75,7 +71,6 @@ export class SessionEngine {
   readonly chat = new ChatHandoffService(this);
   readonly drafts = new DraftService(this);
   readonly designRequests = new DesignRequestService(this);
-  readonly refresh = new RefreshService(this);
 
   /** The route of a session (core/shared/route.ts), or of the AI of one run when the session has several. */
   route(state: SessionState, run?: AiRun): Route {
@@ -86,19 +81,12 @@ export class SessionEngine {
 
   // The operations the routes call, by part.
 
-  // Projects, history, favourite designs, feedback and rendering of saved work.
+  // Projects, history and rendering of saved work.
   readonly listProjects = this.library.listProjects.bind(this.library);
   readonly createProject = this.library.createProject.bind(this.library);
   readonly updateProject = this.library.updateProject.bind(this.library);
   readonly listHistory = this.library.listHistory.bind(this.library);
   readonly historyVersions = this.library.historyVersions.bind(this.library);
-  readonly listDesigns = this.library.listDesigns.bind(this.library);
-  readonly voteDesign = this.library.voteDesign.bind(this.library);
-  readonly removeDesign = this.library.removeDesign.bind(this.library);
-  readonly exportDesignPack = this.library.exportDesignPack.bind(this.library);
-  readonly importDesignPack = this.library.importDesignPack.bind(this.library);
-  readonly saveDesign = this.library.saveDesign.bind(this.library);
-  readonly applyDesign = this.library.applyDesign.bind(this.library);
   readonly removeHistory = this.library.removeHistory.bind(this.library);
   readonly restoreHistory = this.library.restoreHistory.bind(this.library);
   readonly saveHistory = this.library.saveHistory.bind(this.library);
@@ -106,12 +94,8 @@ export class SessionEngine {
   readonly loadPreferences = this.library.loadPreferences.bind(this.library);
   readonly get = this.library.get.bind(this.library);
   readonly resume = this.library.resume.bind(this.library);
-  readonly listChatTasks = this.library.listChatTasks.bind(this.library);
   readonly delete = this.library.delete.bind(this.library);
-  readonly feedback = this.library.feedback.bind(this.library);
-  readonly choiceStats = this.library.choiceStats.bind(this.library);
   readonly sourceReport = this.library.sourceReport.bind(this.library);
-  readonly applyNotes = this.library.applyNotes.bind(this.library);
   readonly setReferencesSlide = this.library.setReferencesSlide.bind(this.library);
   readonly setProjectTemplate = this.library.setProjectTemplate.bind(this.library);
   readonly render = this.library.render.bind(this.library);
@@ -141,12 +125,9 @@ export class SessionEngine {
   // Manual chat: the instruction the user copies to an AI chat, and the reply pasted back.
   readonly cancelChat = this.chat.cancelChat.bind(this.chat);
   readonly chatResponse = this.chat.chatResponse.bind(this.chat);
-  readonly useFullInstruction = this.chat.useFullInstruction.bind(this.chat);
 
   // Other drafts of the same outline: other looks, other AIs, combining pages, and changing theme, layout or chart.
   readonly variants = this.drafts.variants.bind(this.drafts);
-  readonly alternate = this.drafts.alternate.bind(this.drafts);
-  readonly combine = this.drafts.combine.bind(this.drafts);
   readonly removeVariant = this.drafts.removeVariant.bind(this.drafts);
   readonly changeTheme = this.drafts.changeTheme.bind(this.drafts);
   readonly changeLayout = this.drafts.changeLayout.bind(this.drafts);
@@ -157,12 +138,9 @@ export class SessionEngine {
   readonly sendLog = this.designRequests.sendLog.bind(this.designRequests);
 
   // Recurring reports: the numbers of a saved deck matched with new documents, reviewed by the user, applied without an AI.
-  readonly refreshPlan = this.refresh.refreshPlan.bind(this.refresh);
-  readonly refreshApply = this.refresh.refreshApply.bind(this.refresh);
 
   constructor(readonly options: EngineOptions) {
     this.history = new HistoryStore(options.dataDir, options.historyCipher);
-    this.designs = new DesignLibraryStore(options.dataDir);
     this.projects = options.projects ?? new ProjectStore(options.dataDir);
   }
 

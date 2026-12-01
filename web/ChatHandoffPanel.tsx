@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatHandoff, ChatService } from '../core/shared/contracts';
 import { Icon } from './ui';
-import { appUrlFor, openExternal } from './office';
+import { openExternal } from './office';
 
 export const chatServices: Record<ChatService, { name: string; url?: string; projectsUrl?: string }> = {
   chatgpt: { name: 'ChatGPT', url: 'https://chatgpt.com/', projectsUrl: 'https://chatgpt.com/' },
@@ -16,10 +16,6 @@ const taskLabels: Record<ChatHandoff['task'], string> = {
   generate: 'スライドを作成する',
   revise: '選んだスライドを修正する',
   summarize: '文字量を整える',
-  'slide-visualize': '選択中のスライドを図解にする',
-  'slide-chart': '選択中のスライドをグラフにする',
-  'slide-summarize': '選択中のスライドを要約する',
-  rehearsal: '発表の準備をする',
 };
 
 /** A reply copied from the chat: JSON (optionally in a ```json block). Our own
@@ -43,21 +39,13 @@ export function ChatHandoffPanel({
   busy,
   onApply,
   onCancel,
-  openIn = 'browser',
-  onUseFull,
-  onSetup,
   onFinishSmaller,
-  projectReady = false,
 }: {
   handoff: ChatHandoff;
   busy: boolean;
   onApply: (requestId: string, response: string) => Promise<void>;
   onCancel: () => void;
-  openIn?: 'browser' | 'app';
-  onUseFull?: () => void;
-  onSetup?: () => void;
   onFinishSmaller?: () => void;
-  projectReady?: boolean;
 }) {
   const [response, setResponse] = useState(''),
     [notice, setNotice] = useState(''),
@@ -70,8 +58,7 @@ export function ChatHandoffPanel({
     previousId = useRef(handoff.requestId),
     awaitingReply = useRef(false);
   const service = chatServices[handoff.service] ?? chatServices.other;
-  const target = handoff.serviceUrl ?? service.url,
-    inApp = openIn === 'app' && !!target && !!appUrlFor(target);
+  const target = handoff.serviceUrl ?? service.url;
   const responseTooLarge = response.length > 500_000 || new TextEncoder().encode(response).length > 800_000;
   useEffect(() => {
     if (previousId.current !== handoff.requestId) {
@@ -118,10 +105,10 @@ export function ChatHandoffPanel({
   async function copyAndOpen() {
     const copied = await copy();
     if (target) {
-      const opened = openExternal(target, inApp);
+      openExternal(target);
       if (copied)
         setNotice(
-          `指示をコピーし、${service.name}を${opened === 'app' ? 'アプリ' : 'ブラウザー'}で開きました。チャットに貼り付けて送信し、返答をコピーしてこの画面に戻ってください。`,
+          `指示をコピーし、${service.name}をブラウザーで開きました。チャットに貼り付けて送信し、返答をコピーしてこの画面に戻ってください。`,
         );
     } else if (copied) setNotice('指示をコピーしました。AIのチャットに貼り付けてください。');
   }
@@ -300,56 +287,7 @@ export function ChatHandoffPanel({
               TXTで保存
             </button>
           </div>
-          {inApp && target && (
-            <small>
-              アプリが開かない場合は{' '}
-              <button className="text-link" onClick={() => openExternal(target, false)}>
-                ブラウザーで開く
-              </button>
-            </small>
-          )}
-          <p className={`handoff-mode ${handoff.instructionMode === 'project' ? 'project' : ''}`}>
-            {handoff.instructionMode === 'project' ? (
-              <>
-                AI用プロジェクト向けの短い指示（{characters}文字）。{service.name}
-                のプロジェクト内のチャットに貼ってください。
-                {onUseFull && (
-                  <>
-                    {' '}
-                    <button className="text-link" disabled={busy} onClick={onUseFull}>
-                      AIがファイルを読めないときは完全版の指示に切り替える
-                    </button>
-                  </>
-                )}
-              </>
-            ) : handoff.projectStale ? (
-              <>
-                AI用プロジェクトの説明が更新されたため、今回は完全版の指示（{characters}文字）です。
-                {onSetup && (
-                  <>
-                    {' '}
-                    <button className="text-link" onClick={onSetup}>
-                      AIの準備で説明を貼り直す
-                    </button>
-                  </>
-                )}
-              </>
-            ) : projectReady ? (
-              <>完全版の指示（{characters}文字）。プロジェクトの外の新しいチャットに貼っても使えます。</>
-            ) : (
-              <>
-                完全版の指示（{characters}文字）。
-                {onSetup && (
-                  <>
-                    <button className="text-link" onClick={onSetup}>
-                      AIの準備
-                    </button>
-                    を一度行うと、指示が短くなります。
-                  </>
-                )}
-              </>
-            )}
-          </p>
+          <p className="handoff-mode">完全版の指示（{characters}文字）。新しいチャットに貼ってください。</p>
           <details ref={instructionDetails} className="handoff-instruction">
             <summary>AIに渡す指示を確認（{characters}文字）</summary>
             <textarea ref={instructionRef} aria-label="AIに渡す指示" readOnly value={handoff.instruction} />

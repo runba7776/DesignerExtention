@@ -3,9 +3,7 @@ import type {
   AppStatus,
   ChartType,
   ChatService,
-  CombinePick,
   DeckVariant,
-  DesignEntry,
   DocumentInfo,
   ProjectProfile,
   RenderResult,
@@ -16,27 +14,22 @@ import type {
 } from '../core/shared/contracts';
 import { compileDeck } from '../core/shared/layouts';
 import { api, apiFetch } from './api';
-import { canInsertIntoPresentation, inPowerPoint, insertIntoPresentation, readAllSlides } from './office';
-import { SlideActionsPanel } from './SlideActionsPanel';
-import { RehearsalPanel } from './RehearsalPanel';
+import { canInsertIntoPresentation, inPowerPoint, insertIntoPresentation } from './office';
 import { SourcesDialog } from './SourcesDialog';
 import { AddinGuide } from './AddinGuide';
-import { deckRehearsalSlides } from '../core/shared/rehearsal';
 import { Icon, Spinner } from './ui';
 import { SettingsDialog, withProvider } from './SettingsDialog';
 import { SlidePreview } from './SlidePreview';
 import { themes, TEMPLATE_THEME_ID } from '../core/shared/themes';
 import { AI_THEME_ID } from '../core/shared/ai-theme';
-import { MAX_SLIDES, APP_VERSION, MAX_PROMPT_CHARACTERS } from '../core/shared/contracts';
+import { APP_VERSION, MAX_PROMPT_CHARACTERS } from '../core/shared/contracts';
 import { HistoryDialog } from './HistoryDialog';
 import { LayoutDialog } from './LayoutDialog';
 import { ChartDialog } from './ChartDialog';
 import { ChatHandoffPanel, chatServices } from './ChatHandoffPanel';
-import { DesignDialog, SaveDesignDialog } from './DesignDialog';
 import { subscriptionNames } from './SubscriptionConnectionPanel';
 import { ProjectDialog } from './ProjectDialog';
-import { CombinePanel } from './CombinePanel';
-import { RefreshPanel, RefreshResult, refreshMarks } from './RefreshPanel';
+import { DesignOnlyPanel } from './DesignOnlyPanel';
 import {
   RoutePanel,
   availableTargets,
@@ -57,8 +50,8 @@ import { OutlineSection } from './screen/OutlineSection';
 import { SessionStatus } from './screen/SessionStatus';
 import { OutputStyle, VariantHeadings } from './screen/DeckControls';
 import { SlideGrid } from './screen/SlideGrid';
+import { PromptEditor } from './screen/PromptEditor';
 import { ExportBar, SourceExport } from './screen/ExportBar';
-import { FeedbackSection } from './screen/FeedbackSection';
 import { CompareDialog, TransmissionDialog } from './screen/Dialogs';
 import { deckBlanks } from '../core/shared/blanks';
 import { routeOf } from '../core/shared/route';
@@ -137,8 +130,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [designsOpen, setDesignsOpen] = useState(false);
-  const [saveDesignTarget, setSaveDesignTarget] = useState<{ variantId: string; slideId?: string; name: string }>();
   const [chartPicker, setChartPicker] = useState<{ variantId: string; index: number }>();
   const [layoutPicker, setLayoutPicker] = useState<'catalog' | { variantId: string; index: number }>();
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
@@ -152,12 +143,9 @@ export default function App() {
   const setNotice = (message: string) => dispatch({ type: 'notice', message });
   const [cloudConsent, setCloudConsent] = useState(false);
   const [transmissionOpen, setTransmissionOpen] = useState(false);
-  const [dropActive, setDropActive] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState<{ variantId: string; slideId?: string }>();
   const [guideOpen, setGuideOpen] = useState(false);
-  const [setupFromHandoff, setSetupFromHandoff] = useState(false);
   const [oneShot, setOneShot] = useState(false);
-  const [showMarks, setShowMarks] = useState(true);
   const [connections, setConnections] = useState<SubscriptionStatus>();
   const [aiChoice, setAiChoice] = useState<AiChoice>();
   // Manual chat: whether the instruction carries the material as it is or masked (the project's choice by default).
@@ -421,15 +409,12 @@ export default function App() {
 
   // Mirrors the server (wantsProposals): the first outline of an AI-designed deck made through a monthly plan.
   // A page can be looked at as a picture through a monthly plan when the AI designs (the server checks masking).
-  const canRefine = isSubscription && settings.designMode !== 'template';
+  const canRefine = isSubscription;
   const proposalsExpected =
-    isSubscription &&
-    settings.designMode !== 'template' &&
-    settings.outlineProposals !== false &&
-    (!pickerActive || (aiChoice?.targets[0] !== 'local' && aiChoice?.scope !== 'design'));
+    isSubscription && (!pickerActive || (aiChoice?.targets[0] !== 'local' && aiChoice?.scope !== 'design'));
   /** Makes the samples of the offered directions one after another, without blocking the screen. */
   async function makePreviews(next: Session) {
-    if (next.phase !== 'clarifying' || !next.proposals || settings.proposalPreviews === false) return;
+    if (next.phase !== 'clarifying' || !next.proposals) return;
     if (previewRun.current) previewRun.current.stopped = true;
     const job: { id: string; stopped: boolean; current?: Promise<unknown> } = { id: next.id, stopped: false };
     previewRun.current = job;
@@ -684,13 +669,6 @@ export default function App() {
       }
     });
   }
-  function switchToFullInstruction() {
-    if (!session) return;
-    void run('完全版の指示を用意しています', async signal => {
-      updateSession(await api<Session>(`/sessions/${session.id}/chat-full`, { method: 'POST', body: '{}', signal }));
-      setNotice('完全版の指示に切り替えました。新しいチャットに貼り付けても使えます。');
-    });
-  }
   function cancelChat() {
     if (!session) return;
     void run('AIチャットとの連携を取り消しています', async signal => {
@@ -931,46 +909,6 @@ export default function App() {
       setNotice('PowerPoint で資料を開きました。');
     });
   }
-  function alternate(service: ChatService, direct = false) {
-    if (!session) return;
-    void run(
-      direct
-        ? `${chatServices[service].name}で同じ構成の案を作っています（数分かかります）`
-        : `${chatServices[service].name}への指示を用意しています`,
-      async signal => {
-        const next = await api<Session>(`/sessions/${session.id}/alternate`, {
-          method: 'POST',
-          body: JSON.stringify({ service, ...(direct ? { direct: true, cloudConsent: true } : {}) }),
-          signal,
-        });
-        updateSession(next);
-        if (direct) {
-          const made = next.variants.at(-1);
-          if (made) {
-            setPairIds([next.variants[0].id, made.id]);
-            await nativePreview(next, made, signal);
-          }
-        }
-      },
-    );
-  }
-  function combine(picks: CombinePick[], themeFrom: string) {
-    if (!session) return;
-    void run('案を組み合わせています', async signal => {
-      const next = await api<Session>(`/sessions/${session.id}/combine`, {
-        method: 'POST',
-        body: JSON.stringify({ picks, themeFrom }),
-        signal,
-      });
-      updateSession(next);
-      const made = next.variants.find(v => v.origin?.kind === 'combined');
-      if (made) {
-        selectVariant(made.id);
-        setPairIds([themeFrom, made.id]);
-        await nativePreview(next, made, signal);
-      }
-    });
-  }
   function requestDesign(input: {
     variantId: string;
     service: ChatService;
@@ -999,21 +937,6 @@ export default function App() {
         }
       },
     );
-  }
-  function openRefreshed(restored: RestoredPresentation) {
-    const previous = session;
-    updateSession(restored.session);
-    dispatch({ type: 'opened', session: restored.session });
-    setDocuments(restored.documents);
-    setPrompt('');
-    setSelectedSlide(undefined);
-    setCompareIndex(undefined);
-    setCloudConsent(false);
-    setShowMarks(true);
-    setNotice(
-      `新しい資料の数値で更新した資料を開きました（${restored.session.refresh?.changes.length ?? 0}か所を変更）。前回の資料は履歴にそのまま残っています。AIは呼び出していません。`,
-    );
-    if (previous) void api(`/sessions/${previous.id}`, { method: 'DELETE' }).catch(() => {});
   }
   function removeVariant(variantId: string) {
     if (!session) return;
@@ -1096,75 +1019,11 @@ export default function App() {
       setNotice('このPCの履歴に保存しました。');
     });
   }
-  function feedback(rating: number, reasons: string[], saved: () => void) {
-    if (!session || !currentVariant || !rating) return;
-    void run('評価を保存しています', async signal => {
-      await api('/feedback', {
-        method: 'POST',
-        body: JSON.stringify({
-          sessionId: session.id,
-          variantId: currentVariant.id,
-          rating,
-          reason: reasons.join('、'),
-        }),
-        signal,
-      });
-      saved();
-    });
-  }
-  function saveDesign(name: string) {
-    if (!session || !saveDesignTarget) return;
-    const target = saveDesignTarget;
-    void run('良かったデザインを保存しています', async signal => {
-      await api<DesignEntry>(`/sessions/${session.id}/designs`, {
-        method: 'POST',
-        body: JSON.stringify({ variantId: target.variantId, slideId: target.slideId, name }),
-        signal,
-      });
-      setSaveDesignTarget(undefined);
-      setNotice('デザインを保存し、1票を記録しました。お気に入りから再利用できます。');
-    });
-  }
-  function applyDesign(designId: string) {
-    if (!session || !currentVariant) return;
-    const variantId = currentVariant.id;
-    void run('お気に入りのデザインを適用しています', async signal => {
-      const next = await api<Session>(`/sessions/${session.id}/apply-design`, {
-        method: 'POST',
-        body: JSON.stringify({ variantId, designId }),
-        signal,
-      });
-      updateSession(next);
-      setDesignsOpen(false);
-      await nativePreview(
-        next,
-        next.variants.find(v => v.id === variantId),
-        signal,
-      );
-      setNotice('本文を保持してデザインを適用しました。AIは呼び出していません。');
-    });
-  }
-  async function preferDesign(entry: DesignEntry | undefined) {
-    setSettings(
-      await api<Settings>('/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          ...settings,
-          preferredDesignId: entry?.id ?? '',
-          ...(entry ? { themeId: entry.themeId, typographyId: entry.typographyId ?? 'auto' } : {}),
-        }),
-      }),
-    );
-  }
   async function selectProject(project: ProjectProfile) {
     setSettings(
       await api<Settings>('/settings', {
         method: 'PUT',
-        body: JSON.stringify({
-          ...settings,
-          activeProjectId: project.id,
-          ...(settings.activeProjectId === project.id ? {} : { preferredDesignId: '' }),
-        }),
+        body: JSON.stringify({ ...settings, activeProjectId: project.id }),
       }),
     );
   }
@@ -1172,20 +1031,11 @@ export default function App() {
     setSettings(
       await api<Settings>('/settings', {
         method: 'PUT',
-        body: JSON.stringify({ ...settings, themeId: TEMPLATE_THEME_ID, preferredDesignId: '' }),
+        body: JSON.stringify({ ...settings, themeId: TEMPLATE_THEME_ID }),
       }),
     );
     setProjectsOpen(false);
     setNotice('次の作成から、会社テンプレートの配色と書体を使います。');
-  }
-  async function applyNotes(notes: { slideId: string; notes: string }[]) {
-    if (!session) return;
-    const next = await api<Session>(`/sessions/${session.id}/notes`, {
-      method: 'POST',
-      body: JSON.stringify({ notes }),
-    });
-    updateSession(next);
-    setNotice('発表者ノートに反映しました。PowerPoint ファイルを作り直すと、ノートに入ります。');
   }
   function toggleReferences(enabled: boolean) {
     if (!session) return;
@@ -1230,163 +1080,32 @@ export default function App() {
           onProject={() => setProjectsOpen(true)}
         />
       )}
-      <div
-        className={`editor ${dropActive ? 'drop-active' : ''}`}
-        onDragOver={event => {
-          event.preventDefault();
-          if (!session && !busy) setDropActive(true);
-        }}
-        onDragLeave={event => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropActive(false);
-        }}
-        onDrop={event => {
-          event.preventDefault();
-          setDropActive(false);
-          addFiles(event.dataTransfer.files);
-        }}
-      >
-        <div className="materials">
-          <div className="section-label">
-            <Icon name="file" size={14} />
-            資料<span className="optional">任意</span>
-          </div>
-          {documents.length > 0 && (
-            <div className="files">
-              {documents.map(doc => (
-                <div className="file-chip" key={doc.id} title={`${doc.name} · ${doc.characters.toLocaleString()}文字`}>
-                  <Icon name="file" size={13} />
-                  <span>{doc.name}</span>
-                  {!session && (
-                    <button
-                      className="icon-button"
-                      disabled={!!busy}
-                      aria-label={`${doc.name}を外す`}
-                      onClick={() =>
-                        void run('資料を外しています', async signal => {
-                          await api('/documents/' + doc.id, { method: 'DELETE', signal });
-                          setDocuments(previous => previous.filter(item => item.id !== doc.id));
-                          setCloudConsent(false);
-                        })
-                      }
-                    >
-                      <Icon name="close" size={13} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {!session && (
-            <div className="upload-area">
-              <button
-                type="button"
-                className="attachment-button"
-                onClick={() => fileInput.current?.click()}
-                disabled={!!busy || loading || isDemo}
-              >
-                <Icon name="plus" size={16} />
-                資料を追加
-              </button>
-              <span className="upload-hint">
-                PDF / CSV / XLSX / PPTX / TXT / MD{!isDemo && ' · ドロップもできます'}
-              </span>
-              <input
-                ref={fileInput}
-                type="file"
-                className="sr-only"
-                tabIndex={-1}
-                multiple
-                accept=".pdf,.csv,.xlsx,.pptx,.txt,.md"
-                onChange={event => addFiles(event.target.files)}
-              />
-            </div>
-          )}
-          {session && documents.length === 0 && (
-            <span className="upload-hint">{isDemo ? 'サンプル内のデータを使用' : '添付資料なし'}</span>
-          )}
-        </div>
-        <div className="prompt-area">
-          <label className="section-label" htmlFor="prompt">
-            {selectedSlide ? `スライド ${String(selectedSlide.index + 1).padStart(2, '0')} の修正` : 'プロンプト'}
-            {selectedSlide && (
-              <button
-                className="text-link"
-                style={{ marginLeft: 'auto', fontSize: 10 }}
-                onClick={() => setSelectedSlide(undefined)}
-              >
-                取り消す
-              </button>
-            )}
-          </label>
-          <textarea
-            id="prompt"
-            ref={promptInput}
-            value={prompt}
-            onChange={event => setPrompt(event.target.value)}
-            disabled={!!busy || loading || handoffPending || (!session && isDemo)}
-            onKeyDown={event => {
-              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-            placeholder={
-              selectedSlide
-                ? '変えたいところを教えてください。\n例：説明を短くして、比較グラフを大きく'
-                : session?.recovery?.task === 'plan'
-                  ? '優先する条件や、構成を短くする希望を入力できます。'
-                  : phase === 'clarifying'
-                    ? '質問への回答を入力してください。\nまだ決まっていないことは「おまかせ」で大丈夫です。'
-                    : phase === 'outline'
-                      ? '変えたい構成があれば、ここに入力してください。'
-                      : phase === 'ready'
-                        ? '資料全体の構成を見直す指示、または各スライドの鉛筆ボタンから修正できます。'
-                        : isDemo
-                          ? 'サンプル体験では、実際にAIで作った記録を再生して\n3案の比較・作成・見直しの流れを試せます。'
-                          : '伝えたいことを、自由に。\n例：数学の面白さを、身近な例から紹介したい\n例：添付資料を比べて、違いが伝わるようにまとめて'
-            }
-          />
-        </div>
-        <p className={`prompt-count ${prompt.length > MAX_PROMPT_CHARACTERS ? 'over' : ''}`}>
-          {prompt.length.toLocaleString()} / {MAX_PROMPT_CHARACTERS.toLocaleString()}文字 ·
-          長文は構成確認で条件を整理します
-        </p>
-        <div className="editor-footer">
-          <div className="editor-meta">
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {settings.mode === 'reading' ? '読む資料' : '発表用'}
-            </button>
-            <span className="meta-divider" />
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {typeof settings.slideCount === 'number'
-                ? `表紙込み ${settings.slideCount} 枚`
-                : `枚数おまかせ（最大${MAX_SLIDES}枚）`}
-            </button>
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {themeName(settings.themeId) ?? 'テーマおまかせ'}
-            </button>
-          </div>
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void submit()}
-            disabled={!!busy || loading || handoffPending || (!prompt.trim() && (!isDemo || !!session))}
-          >
-            {busy ? <Spinner /> : <Icon name={selectedSlide ? 'edit' : 'arrow'} size={16} />}
-            <span>
-              {handoffPending
-                ? 'AIの返答を待っています'
-                : selectedSlide
-                  ? '修正する'
-                  : !session
-                    ? isDemo
-                      ? 'サンプルを見る'
-                      : '構成を考える'
-                    : '送信'}
-            </span>
-          </button>
-        </div>
-      </div>
+      <PromptEditor
+        session={session}
+        documents={documents}
+        prompt={prompt}
+        selectedSlideIndex={selectedSlide?.index}
+        settings={settings}
+        themeName={themeName(settings.themeId)}
+        sample={isDemo}
+        busy={!!busy}
+        loading={loading}
+        waiting={handoffPending}
+        promptInput={promptInput}
+        fileInput={fileInput}
+        onPrompt={setPrompt}
+        onSubmit={() => void submit()}
+        onAddFiles={addFiles}
+        onRemoveDocument={id =>
+          void run('資料を外しています', async signal => {
+            await api('/documents/' + id, { method: 'DELETE', signal });
+            setDocuments(previous => previous.filter(item => item.id !== id));
+            setCloudConsent(false);
+          })
+        }
+        onClearSlide={() => setSelectedSlide(undefined)}
+        onSettings={() => setSettingsOpen(true)}
+      />
       {!session && isChat && (
         <div className="consent one-shot">
           <input
@@ -1458,15 +1177,10 @@ export default function App() {
   );
   const renderSlide = (variant: DeckVariant, index: number) => {
     const scene = scenes.get(variant.id);
-    const marks =
-      scene && showMarks && session?.refresh && variant.origin?.kind === 'refresh'
-        ? refreshMarks(scene, variant.deck, session.refresh, index)
-        : undefined;
     return scene ? (
       <SlidePreview
         document={scene}
         index={index}
-        marks={marks}
         nativeUrl={variant.render?.native ? variant.render.thumbnails[index] : undefined}
       />
     ) : (
@@ -1487,7 +1201,6 @@ export default function App() {
         providerLabel={providerLabel[activeProvider]}
         onProjects={() => setProjectsOpen(true)}
         onHistory={() => setHistoryOpen(true)}
-        onDesigns={() => setDesignsOpen(true)}
         onLayouts={() => setLayoutPicker('catalog')}
         onSettings={() => setSettingsOpen(true)}
       />
@@ -1545,21 +1258,6 @@ export default function App() {
             {notice}
           </p>
         )}
-        {officeHost && (
-          <details className="pane-tools" open={!session}>
-            <summary>開いている資料で使う</summary>
-            <SlideActionsPanel busy={!!busy} run={run} provider={settings.provider} onNotice={setNotice} />
-            <RehearsalPanel
-              title="この資料の発表準備"
-              loadSlides={() => readAllSlides()}
-              busy={!!busy}
-              run={run}
-              provider={settings.provider}
-              mode={settings.mode}
-              onNotice={setNotice}
-            />
-          </details>
-        )}
         {!session ? (
           composer
         ) : (
@@ -1571,14 +1269,7 @@ export default function App() {
                   busy={!!busy}
                   onApply={applyChatResponse}
                   onCancel={cancelChat}
-                  openIn={settings.chatOpenIn}
-                  onUseFull={session.chatHandoff.instructionMode === 'project' ? switchToFullInstruction : undefined}
                   onFinishSmaller={session.chatHandoff.task === 'summarize' ? finishSmaller : undefined}
-                  onSetup={() => {
-                    setSetupFromHandoff(true);
-                    setSettingsOpen(true);
-                  }}
-                  projectReady={!!settings.chatProjects?.[session.chatHandoff.service]}
                 />
               )}
               {session.recovery && (
@@ -1611,7 +1302,7 @@ export default function App() {
                   busy={!!busy || handoffPending}
                   folded={phase === 'outline'}
                   previewing={previewing}
-                  samples={isSubscription && settings.proposalPreviews !== false}
+                  samples={isSubscription}
                   onChoose={chooseProposal}
                 />
               )}
@@ -1664,9 +1355,6 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-                {session.refresh && (
-                  <RefreshResult summary={session.refresh} marks={showMarks} onMarks={setShowMarks} />
-                )}
                 {session.polish?.state === 'pending' && !busy && (
                   <div className="review-pending" role="status">
                     <span>描画したページの画像での見直しが、まだ終わっていません。</span>
@@ -1709,6 +1397,7 @@ export default function App() {
                     letterOf={letterOf}
                     onPair={setPairIds}
                     onSelect={selectVariant}
+                    onRemove={removeVariant}
                   />
                 )}
                 <OutputStyle
@@ -1716,13 +1405,6 @@ export default function App() {
                   hasTemplate={!!projectTemplate}
                   busy={!!busy || handoffPending}
                   onTheme={changeTheme}
-                  onSaveDesign={() =>
-                    currentVariant &&
-                    setSaveDesignTarget({
-                      variantId: currentVariant.id,
-                      name: `${themeName(currentVariant.deck.themeId) ?? 'お気に入り'}のデザイン`,
-                    })
-                  }
                 />
                 {currentVariant && (
                   <SlideGrid
@@ -1737,8 +1419,6 @@ export default function App() {
                       onRefine: canRefine ? refineSlide : undefined,
                       onChart: (variantId, index) => setChartPicker({ variantId, index }),
                       onSources: (variantId, slideId) => setSourcesOpen({ variantId, slideId }),
-                      onSaveDesign: (variantId, slideId, index) =>
-                        setSaveDesignTarget({ variantId, slideId, name: `スライド${index + 1}のデザイン` }),
                       onRevise: revise,
                     }}
                   />
@@ -1761,49 +1441,13 @@ export default function App() {
                     onSources={() => setSourcesOpen({ variantId: currentVariant.id })}
                   />
                 )}
-                {currentVariant && !handoffPending && (
-                  <RefreshPanel
-                    key={session.id}
-                    sessionId={session.id}
-                    variant={currentVariant}
-                    hasSources={documents.length > 0}
-                    busy={!!busy}
-                    run={run}
-                    onOpened={openRefreshed}
-                  />
-                )}
-                <CombinePanel
+                <DesignOnlyPanel
                   variants={variants}
                   busy={!!busy || handoffPending}
-                  canAlternate={isChat && !!session.outline}
                   connected={connectedServices}
-                  automatic={!isChat && !!session.outline}
                   currentId={currentVariant?.id}
-                  onAlternate={alternate}
-                  onCombine={combine}
-                  onRemove={removeVariant}
                   onDesign={requestDesign}
                 />
-                {currentVariant && (
-                  <RehearsalPanel
-                    title="発表準備"
-                    loadSlides={async () => deckRehearsalSlides(currentVariant.deck)}
-                    busy={!!busy || handoffPending}
-                    run={run}
-                    provider={activeProvider}
-                    mode={currentVariant.deck.mode}
-                    onApply={applyNotes}
-                    onNotice={setNotice}
-                  />
-                )}
-                {currentVariant && (
-                  <FeedbackSection
-                    key={`${session.id}-${currentVariant.id}`}
-                    title={variants.length > 1 ? `${currentVariant.label}を評価` : 'この資料は、どうでしたか？'}
-                    busy={!!busy}
-                    onSubmit={feedback}
-                  />
-                )}
               </section>
             )}
           </div>
@@ -1858,22 +1502,6 @@ export default function App() {
           onClose={() => setHistoryOpen(false)}
         />
       )}
-      {designsOpen && activeProject && (
-        <DesignDialog
-          busy={!!busy}
-          canApply={phase === 'ready' && !!currentVariant && !handoffPending}
-          preferredId={settings.preferredDesignId}
-          projectId={activeProjectId}
-          projectName={activeProject.name}
-          onApply={applyDesign}
-          onPrefer={preferDesign}
-          onDeleted={id => {
-            if (settings.preferredDesignId === id)
-              setSettings(previous => ({ ...previous, preferredDesignId: undefined }));
-          }}
-          onClose={() => setDesignsOpen(false)}
-        />
-      )}
       {projectsOpen && (
         <ProjectDialog
           projects={projects}
@@ -1897,25 +1525,12 @@ export default function App() {
           onClose={() => setSourcesOpen(undefined)}
         />
       )}
-      {saveDesignTarget && (
-        <SaveDesignDialog
-          initialName={saveDesignTarget.name}
-          busy={!!busy}
-          onSave={saveDesign}
-          onClose={() => setSaveDesignTarget(undefined)}
-        />
-      )}
       {settingsOpen && (
         <SettingsDialog
           settings={settings}
           template={projectTemplate}
           activeSession={!!session}
-          initialSetup={setupFromHandoff}
-          onChanged={setSettings}
-          onClose={() => {
-            setSettingsOpen(false);
-            setSetupFromHandoff(false);
-          }}
+          onClose={() => setSettingsOpen(false)}
           onSaved={value => {
             setSettings(value);
             setCloudConsent(false);

@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {renderToStaticMarkup} from 'react-dom/server';
-import React from 'react';
 import {listLayouts,compileDeck} from '../core/shared/layouts';
 import {sampleSlide,sampleDeck} from '../core/shared/layout-samples';
 import {researchSources,groupNames} from '../core/shared/layout-guidance';

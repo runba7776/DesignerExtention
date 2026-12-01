@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPair, createHash, randomUUID } from 'node:crypto';
+import { generateKeyPair, createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { createServer } from 'node:http';
 import { exportJWK, SignJWT } from 'jose';
 import { ChatGptSubscription, type ChatGptSubscriptionOptions } from '../server/chatgpt-subscription.js';
 import type { CredentialStorage } from '../server/subscription-storage.js';

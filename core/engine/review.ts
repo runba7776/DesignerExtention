@@ -18,7 +18,6 @@ import { AppError } from '../errors.js';
 import { validateReview } from '../validation.js';
 import { fitProblems, assertTextFits } from '../text-fit.js';
 import { improveTextFit } from '../shared/layout-selection.js';
-import { applySavedDesign } from '../design-application.js';
 import { draftMarks } from '../shared/blanks.js';
 import { coverCrop } from '../shared/free-design.js';
 import type { SessionEngine } from '../engine.js';
@@ -358,14 +357,11 @@ export class ReviewService {
     }
     return found;
   }
-  /** A remade page gets the finishing the deck had (saved design, text fit); undefined when it no longer fits. */
+  /** A remade page gets the finishing the deck had (text fit); undefined when it no longer fits. */
   private finishPage(state: SessionState, deck: DeckSpec, slide: SlideSpec): SlideSpec | undefined {
     let single: DeckSpec = { ...deck, slides: [slide] };
-    const saved = state.settings.preferredDesignId && state.design;
-    if (saved) single = applySavedDesign(single, state.design!, false, this.engine.pages.templateTheme(state)).deck;
     single = improveTextFit(single);
     if (fitProblems(single).length) return undefined;
-    if (saved) single = applySavedDesign(single, state.design!, true, this.engine.pages.templateTheme(state)).deck;
     try {
       assertTextFits(single);
     } catch {

@@ -1,7 +1,7 @@
 import type { LayoutContext as C, LayoutDefinition } from './layouts';
 import type { Rect, SlideItem } from './contracts';
 import type { LayoutGroup } from './layout-guidance';
-import { panelFill, readableColor } from './color';
+import { readableColor } from './color';
 const label = (item: SlideItem) => [item.label, item.value].filter(Boolean).join('  ');
 function copy(c: C, item: SlideItem, r: Rect, color = c.theme.foreground) {
   const head = Math.min(68, Math.max(34, r.h * 0.34));

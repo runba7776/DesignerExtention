@@ -7,7 +7,6 @@ import { AppError } from '../../core/errors';
 import { SettingsStore } from '../../core/settings';
 import { DEFAULT_PROJECT_ID, ProjectStore } from '../../core/projects';
 import { SessionEngine } from '../../core/engine';
-import { AssistService } from '../../core/assist';
 import { createProvider } from '../../core/providers';
 import { apiRoutes, matchRoute, type Route } from '../../core/routes';
 import { renderInBrowser } from './pptx-renderer';
@@ -47,10 +46,9 @@ async function create(): Promise<Backend> {
     showcase,
   });
   await engine.loadPreferences();
-  const assist = new AssistService({ settings, projects, providerFactory, render: renderInBrowser });
   const documents = new Map<string, { document: ParsedDocument; createdAt: number }>();
   return {
-    routes: apiRoutes({ engine, settings, projects, assist, documents, nativeAvailable: () => false, hosted: true }),
+    routes: apiRoutes({ engine, settings, projects, documents, nativeAvailable: () => false, hosted: true }),
     documents,
   };
 }

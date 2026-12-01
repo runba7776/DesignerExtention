@@ -144,33 +144,35 @@ async function fixture(update: Partial<Settings>, connected: string[]) {
   };
 }
 
-test('several AIs chosen at creation write drafts of the same outline at once, each with its own call budget', async () => {
+test('the AI chosen at creation writes the deck; only one is chosen', async () => {
   const f = await fixture({}, ['claude', 'chatgpt']);
   try {
     await assert.rejects(
-      f.engine.create({ prompt: '2枚', targets: ['claude', 'chatgpt'] }, [document]),
-      /Claude・ChatGPTへ指示・資料・会話を送ることを確認/,
+      f.engine.create({ prompt: '2枚', targets: ['chatgpt'] }, [document]),
+      /ChatGPTへ指示・資料・会話を送ることを確認/,
     );
-    await assert.rejects(
-      f.engine.create({ prompt: '2枚', targets: ['claude', 'gemini'], cloudConsent: true }, [document]),
-      /作成するAIを1〜3つ/,
-    );
-    const session = await f.engine.create({ prompt: '2枚', targets: ['chatgpt', 'claude'], cloudConsent: true }, [
-      document,
-    ]);
+    for (const targets of [
+      ['claude', 'chatgpt'],
+      ['claude', 'gemini'],
+    ])
+      await assert.rejects(
+        f.engine.create({ prompt: '2枚', targets, cloudConsent: true }, [document]),
+        /作成するAIを1つ選んでください/,
+      );
+    const session = await f.engine.create({ prompt: '2枚', targets: ['chatgpt'], cloudConsent: true }, [document]);
     assert.equal(session.provider, 'subscription');
     assert.equal(session.subscriptionService, 'chatgpt');
-    assert.deepEqual(session.targets, ['chatgpt', 'claude']);
-    assert.equal(f.calls[0].ai, 'chatgpt', 'the first AI plans the outline');
+    assert.deepEqual(session.targets, ['chatgpt']);
     await f.engine.generate(session.id);
     assert.equal(session.phase, 'ready');
     assert.deepEqual(
       session.variants.map(v => v.label),
-      ['ChatGPT', 'Claude'],
+      ['ChatGPT'],
     );
-    assert.match((session.variants[1].deck.slides[1].design!.elements[1] as any).text, /claude/);
-    assert.deepEqual(f.calls.map(c => c.ai).sort(), ['chatgpt', 'chatgpt', 'claude']);
-    assert.match(session.messages.at(-1)!.text, /Claudeの案も同じ構成で作りました/);
+    assert.deepEqual(
+      f.calls.map(c => c.ai),
+      ['chatgpt', 'chatgpt'],
+    );
   } finally {
     await f.dispose();
   }
@@ -180,7 +182,7 @@ test('an AI that is not connected cannot be chosen; the local LLM needs its mode
   const f = await fixture({}, ['claude']);
   try {
     await assert.rejects(
-      f.engine.create({ prompt: '2枚', targets: ['claude', 'chatgpt'], cloudConsent: true }, [document]),
+      f.engine.create({ prompt: '2枚', targets: ['chatgpt'], cloudConsent: true }, [document]),
       /ChatGPTのアカウントに接続/,
     );
     await assert.rejects(
@@ -264,16 +266,10 @@ test('a design-only request goes straight to a connected AI; a broken reply is r
     assert.match(JSON.parse(design[1].request.content).issues[0], /JSONとして読めません/);
     assert.ok(!design.some(c => c.request.content.includes('営業利益')));
     assert.ok(session.variants[1].origin!.notes!.some(n => n.includes('返答の形式に不備')));
-    // A second draft by another connected AI, written directly from the same outline.
     await f.engine.removeVariant(session.id, session.variants[1].id);
-    await assert.rejects(
-      f.engine.alternate(session.id, { service: 'chatgpt', direct: true }),
-      /ChatGPTへ指示・資料・会話を送ることを確認/,
-    );
-    await f.engine.alternate(session.id, { service: 'chatgpt', direct: true, cloudConsent: true });
     assert.deepEqual(
       session.variants.map(v => v.label),
-      ['Claude', 'ChatGPT'],
+      ['Claude'],
     );
   } finally {
     await f.dispose();

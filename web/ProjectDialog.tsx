@@ -101,7 +101,7 @@ export function ProjectDialog({
   return (
     <Modal title="プロジェクト" onClose={onClose}>
       <p className="modal-prose">
-        プロジェクトごとに資料履歴・お気に入り・対象読者・デザイン方針を分けます。設定はこのPCに保存され、資料本文やAIログイン情報はプロジェクト設定に含まれません。
+        プロジェクトごとに資料履歴・対象読者・デザイン方針・会社テンプレートを分けます。設定はこのPCに保存され、資料本文やAIログイン情報はプロジェクト設定に含まれません。
       </p>
       <div className="project-list">
         {projects.map(project => (
@@ -128,7 +128,7 @@ export function ProjectDialog({
       {activeSession && (
         <p className="modal-prose">
           作成中の資料は「{active?.name}
-          」に属しています。履歴やお気に入りを分けるため、この資料を閉じてから切り替えてください。
+          」に属しています。履歴を分けるため、この資料を閉じてから切り替えてください。
         </p>
       )}
       {!creating && (
@@ -246,9 +246,6 @@ export function ProjectDialog({
       {active && !creating && (
         <TemplateSection project={active} busy={busy || working} onSaved={onTemplateSaved} onUse={onUseTemplate} />
       )}
-      <p className="modal-prose">
-        共有する場合は「お気に入り」からデザイン設定だけを書き出してください。書き出しファイルに資料・スライド本文・プレビュー画像・ログイン情報は入りません。
-      </p>
     </Modal>
   );
 }

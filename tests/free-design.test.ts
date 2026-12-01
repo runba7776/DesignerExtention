@@ -92,7 +92,6 @@ test('free-design prompts leave the design to the AI: only facts, sources and th
   assert.match(plan, /visualStyle/);
   assert.match(generate, new RegExp(`accent=${theme.accent}`));
   assert.ok(generate.length < 20_000, `${generate.length} characters`);
-  assert.ok(systemPrompt('generate', undefined, { design: 'free', theme, mode: 'project' }).length < generate.length);
 });
 
 test('validation accepts a designed slide and rejects what would be unreadable or outside the slide', () => {

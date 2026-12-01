@@ -1,4 +1,4 @@
-/** Where the engine keeps its files (settings, projects, history, favourite designs, logs). The engine never imports
+/** Where the engine keeps its files (settings, projects, history, logs). The engine never imports
  * a file system itself: the installed app's server uses Node's (the default), and the no-install build gives one
  * kept in the browser's IndexedDB (web/hosted/browser-storage.ts) with useStorage before the engine starts. */
 export interface FileInfo {
