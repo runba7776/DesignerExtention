@@ -574,7 +574,7 @@ export interface RenderResult {
 }
 /** Where a draft came from: an AI, a restyle of another draft, or a combination of drafts. */
 export interface VariantOrigin {
-  kind: 'ai' | 'restyle' | 'combined' | 'refresh';
+  kind: 'ai' | 'restyle' | 'combined';
   ai?: string;
   parents?: string[];
   notes?: string[];
@@ -640,68 +640,9 @@ export interface ChatHandoff {
   totalSlides?: number;
   slideId?: string;
 }
-/** Recurring report: where a number was found, in the previous or the new documents. */
-export interface RefreshPlace {
-  documentId: string;
-  documentName: string;
-  locator: string;
-  label: string;
-  excerpt?: string;
-}
-/** One number on a slide and its value in the new documents. Matching is local and
- * by the item the number belongs to (row/column label or the words before it);
- * nothing is sent to an AI. start/end locate the number inside a text field. */
-export interface RefreshEntry {
-  id: string;
-  slideId: string;
-  page: number;
-  path: string;
-  start?: number;
-  end?: number;
-  where: string;
-  context: string;
-  before: string;
-  after: string;
-  status: 'changed' | 'same' | 'review' | 'missing';
-  basis?: RefreshPlace;
-  previous?: RefreshPlace;
-  candidates?: { value: string; basis: RefreshPlace }[];
-  note?: string;
-}
-/** A sentence whose numbers changed and whose wording ("増益", "上回る") may no longer be true. */
-export interface RefreshText {
-  id: string;
-  slideId: string;
-  page: number;
-  path: string;
-  where: string;
-  before: string;
-  reason: string;
-}
-export interface RefreshPlan {
-  id: string;
-  variantId: string;
-  title: string;
-  documents: { id: string; name: string }[];
-  previousDocuments: string[];
-  entries: RefreshEntry[];
-  texts: RefreshText[];
-  counts: { changed: number; same: number; review: number; missing: number };
-}
-/** Kept with a refreshed deck: what changed from the previous report, for the marks in the preview. */
-export interface RefreshSummary {
-  at: string;
-  from: string;
-  documents: string[];
-  previousDocuments: string[];
-  changes: { slideId: string; page: number; where: string; before: string; after: string; kind: 'text' | 'value' }[];
-  edited: number;
-  unresolved: number;
-}
 export interface Session {
   targets?: AiTarget[];
   sendScope?: SendScope;
-  refresh?: RefreshSummary;
   id: string;
   phase: 'clarifying' | 'outline' | 'ready';
   messages: ChatMessage[];

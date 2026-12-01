@@ -28,7 +28,6 @@ import { RevisionService } from './engine/revision.js';
 import { ChatHandoffService } from './engine/chat-handoff.js';
 import { DraftService } from './engine/drafts.js';
 import { DesignRequestService } from './engine/design-requests.js';
-import { RefreshService } from './engine/refresh.js';
 import type { AiRun, SessionState } from './engine/session-state.js';
 import { routeOf, type Route } from './shared/route.js';
 
@@ -52,7 +51,7 @@ export interface EngineOptions {
 }
 
 /** One open presentation per session: the public operations used by the routes, carried out by the parts in
- * core/engine/ (planning, generation, review, chat hand-off, drafts, design requests, refresh, revision, library,
+ * core/engine/ (planning, generation, review, chat hand-off, drafts, design requests, revision, library,
  * sample), with AI calls in ai-calls.ts and the page rules in page-rules.ts. */
 export class SessionEngine {
   // The open presentations and the stores, used by the parts.
@@ -75,7 +74,6 @@ export class SessionEngine {
   readonly chat = new ChatHandoffService(this);
   readonly drafts = new DraftService(this);
   readonly designRequests = new DesignRequestService(this);
-  readonly refresh = new RefreshService(this);
 
   /** The route of a session (core/shared/route.ts), or of the AI of one run when the session has several. */
   route(state: SessionState, run?: AiRun): Route {
@@ -154,8 +152,6 @@ export class SessionEngine {
   readonly sendLog = this.designRequests.sendLog.bind(this.designRequests);
 
   // Recurring reports: the numbers of a saved deck matched with new documents, reviewed by the user, applied without an AI.
-  readonly refreshPlan = this.refresh.refreshPlan.bind(this.refresh);
-  readonly refreshApply = this.refresh.refreshApply.bind(this.refresh);
 
   constructor(readonly options: EngineOptions) {
     this.history = new HistoryStore(options.dataDir, options.historyCipher);

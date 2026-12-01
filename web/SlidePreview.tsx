@@ -1,6 +1,5 @@
 import React from 'react';
 import type {
-  Rect,
   RenderDocument,
   SceneElement,
   ShapeElement,
@@ -277,52 +276,18 @@ function Shape({ element: e, paint }: { element: ShapeElement; paint: Paint }) {
   );
 }
 
-/** Outlines around changed places (refreshed numbers). Drawn only in the app, never exported. */
-function Marks({ marks }: { marks: Rect[] }) {
-  return (
-    <g className="refresh-marks" aria-hidden="true">
-      {marks.map((r, i) => (
-        <rect
-          key={i}
-          x={r.x - 4}
-          y={r.y - 4}
-          width={r.w + 8}
-          height={r.h + 8}
-          rx="5"
-          fill="#f2b33d22"
-          stroke="#d9901a"
-          strokeWidth="3"
-          strokeDasharray="7 4"
-        />
-      ))}
-    </g>
-  );
-}
-
 export function SlidePreview({
   document,
   index,
   nativeUrl,
-  marks,
 }: {
   document: RenderDocument;
   index: number;
   nativeUrl?: string;
-  marks?: Rect[];
 }) {
   const slide = document.slides[index];
   if (!slide) return null;
-  if (nativeUrl)
-    return marks?.length ? (
-      <>
-        <img src={nativeUrl} alt={slide.title} loading="lazy" />
-        <svg className="mark-layer" viewBox={`0 0 ${document.width} ${document.height}`} aria-hidden="true">
-          <Marks marks={marks} />
-        </svg>
-      </>
-    ) : (
-      <img src={nativeUrl} alt={slide.title} loading="lazy" />
-    );
+  if (nativeUrl) return <img src={nativeUrl} alt={slide.title} loading="lazy" />;
   return (
     <svg
       viewBox={`0 0 ${document.width} ${document.height}`}
@@ -353,7 +318,6 @@ export function SlidePreview({
       {slide.elements.map((element, i) => (
         <Element key={i} element={element} textColor={document.theme.muted} />
       ))}
-      {marks?.length ? <Marks marks={marks} /> : null}
     </svg>
   );
 }

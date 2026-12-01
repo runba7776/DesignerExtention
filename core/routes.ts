@@ -298,32 +298,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
     { method: 'GET', path: '/send-log', handler: () => engine.sendLog() },
     {
       method: 'POST',
-      path: '/sessions/:id/refresh',
-      handler: ({ params, body }) => {
-        const ids = body?.documentIds;
-        if (
-          !Array.isArray(ids) ||
-          !ids.length ||
-          ids.length > DOCUMENT_LIMITS.files ||
-          ids.some((id: unknown) => typeof id !== 'string') ||
-          new Set(ids).size !== ids.length
-        )
-          throw new AppError(400, '新しい期の資料を重複なしで1〜8件選んでください。');
-        const selected = ids.map((id: string) => {
-          const item = ctx.documents.get(id);
-          if (!item) throw new AppError(404, '資料が見つかりません。もう一度読み込んでください。');
-          return item.document;
-        });
-        return engine.refreshPlan(params.id, { variantId: body?.variantId }, selected);
-      },
-    },
-    {
-      method: 'POST',
-      path: '/sessions/:id/refresh/apply',
-      handler: ({ params, body }) => engine.refreshApply(params.id, body ?? {}),
-    },
-    {
-      method: 'POST',
       path: '/sessions/:id/theme',
       handler: ({ params, body }) => engine.changeTheme(params.id, body ?? {}),
     },

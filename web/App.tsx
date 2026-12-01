@@ -36,7 +36,6 @@ import { DesignDialog, SaveDesignDialog } from './DesignDialog';
 import { subscriptionNames } from './SubscriptionConnectionPanel';
 import { ProjectDialog } from './ProjectDialog';
 import { CombinePanel } from './CombinePanel';
-import { RefreshPanel, RefreshResult, refreshMarks } from './RefreshPanel';
 import {
   RoutePanel,
   availableTargets,
@@ -155,7 +154,6 @@ export default function App() {
   const [sourcesOpen, setSourcesOpen] = useState<{ variantId: string; slideId?: string }>();
   const [guideOpen, setGuideOpen] = useState(false);
   const [oneShot, setOneShot] = useState(false);
-  const [showMarks, setShowMarks] = useState(true);
   const [connections, setConnections] = useState<SubscriptionStatus>();
   const [aiChoice, setAiChoice] = useState<AiChoice>();
   // Manual chat: whether the instruction carries the material as it is or masked (the project's choice by default).
@@ -991,21 +989,6 @@ export default function App() {
       },
     );
   }
-  function openRefreshed(restored: RestoredPresentation) {
-    const previous = session;
-    updateSession(restored.session);
-    dispatch({ type: 'opened', session: restored.session });
-    setDocuments(restored.documents);
-    setPrompt('');
-    setSelectedSlide(undefined);
-    setCompareIndex(undefined);
-    setCloudConsent(false);
-    setShowMarks(true);
-    setNotice(
-      `新しい資料の数値で更新した資料を開きました（${restored.session.refresh?.changes.length ?? 0}か所を変更）。前回の資料は履歴にそのまま残っています。AIは呼び出していません。`,
-    );
-    if (previous) void api(`/sessions/${previous.id}`, { method: 'DELETE' }).catch(() => {});
-  }
   function removeVariant(variantId: string) {
     if (!session) return;
     void run('案を削除しています', async signal => {
@@ -1433,15 +1416,10 @@ export default function App() {
   );
   const renderSlide = (variant: DeckVariant, index: number) => {
     const scene = scenes.get(variant.id);
-    const marks =
-      scene && showMarks && session?.refresh && variant.origin?.kind === 'refresh'
-        ? refreshMarks(scene, variant.deck, session.refresh, index)
-        : undefined;
     return scene ? (
       <SlidePreview
         document={scene}
         index={index}
-        marks={marks}
         nativeUrl={variant.render?.native ? variant.render.thumbnails[index] : undefined}
       />
     ) : (
@@ -1632,9 +1610,6 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-                {session.refresh && (
-                  <RefreshResult summary={session.refresh} marks={showMarks} onMarks={setShowMarks} />
-                )}
                 {session.polish?.state === 'pending' && !busy && (
                   <div className="review-pending" role="status">
                     <span>描画したページの画像での見直しが、まだ終わっていません。</span>
@@ -1727,17 +1702,6 @@ export default function App() {
                     busy={!!busy || handoffPending}
                     onReferences={toggleReferences}
                     onSources={() => setSourcesOpen({ variantId: currentVariant.id })}
-                  />
-                )}
-                {currentVariant && !handoffPending && (
-                  <RefreshPanel
-                    key={session.id}
-                    sessionId={session.id}
-                    variant={currentVariant}
-                    hasSources={documents.length > 0}
-                    busy={!!busy}
-                    run={run}
-                    onOpened={openRefreshed}
                   />
                 )}
                 <CombinePanel

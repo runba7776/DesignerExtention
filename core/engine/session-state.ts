@@ -13,7 +13,6 @@ import type {
   SlideSpec,
   SubscriptionService,
   ProjectProfile,
-  RefreshPlan,
 } from '../shared/contracts.js';
 import type { ParsedDocument } from '../document-model.js';
 import type { ModelTask } from '../prompts.js';
@@ -95,13 +94,6 @@ export interface ChatDraft {
   targetIds?: string[];
 }
 
-/** A refresh compared with new documents, waiting for the user's review. base pins the deck it was made from. */
-export interface RefreshDraft {
-  plan: RefreshPlan;
-  documents: ParsedDocument[];
-  base: string;
-}
-
 /** One AI writing for this session besides (or instead of) its own provider: the AI
  * chosen at creation, another draft, or a design-only request. Each keeps its own
  * call count and retry budget, so AIs can work at the same time. */
@@ -137,7 +129,6 @@ export interface SessionState {
   }[];
   bindings?: Partial<Record<SubscriptionService, string>>;
   extras?: { started: boolean; ready: DeckVariant[]; failed: string[] };
-  refresh?: RefreshDraft;
   masker?: Masker;
   oneShot?: boolean;
   session: Session;
