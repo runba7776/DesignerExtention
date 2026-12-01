@@ -227,7 +227,7 @@ export function SettingsDialog({
         </div>
       )}
       <hr className="setting-divider" />
-      {draft.designMode !== 'template' && !__HOSTED__ && ['subscription', 'chat'].includes(draft.provider) && (
+      {!__HOSTED__ && ['subscription', 'chat'].includes(draft.provider) && (
         <label className="field auto-repair-setting">
           <span>
             <input

@@ -22,7 +22,7 @@ import { SettingsDialog, withProvider } from './SettingsDialog';
 import { SlidePreview } from './SlidePreview';
 import { themes, TEMPLATE_THEME_ID } from '../core/shared/themes';
 import { AI_THEME_ID } from '../core/shared/ai-theme';
-import { MAX_SLIDES, APP_VERSION, MAX_PROMPT_CHARACTERS } from '../core/shared/contracts';
+import { APP_VERSION, MAX_PROMPT_CHARACTERS } from '../core/shared/contracts';
 import { HistoryDialog } from './HistoryDialog';
 import { LayoutDialog } from './LayoutDialog';
 import { ChartDialog } from './ChartDialog';
@@ -50,6 +50,7 @@ import { OutlineSection } from './screen/OutlineSection';
 import { SessionStatus } from './screen/SessionStatus';
 import { OutputStyle, VariantHeadings } from './screen/DeckControls';
 import { SlideGrid } from './screen/SlideGrid';
+import { PromptEditor } from './screen/PromptEditor';
 import { ExportBar, SourceExport } from './screen/ExportBar';
 import { CompareDialog, TransmissionDialog } from './screen/Dialogs';
 import { deckBlanks } from '../core/shared/blanks';
@@ -142,7 +143,6 @@ export default function App() {
   const setNotice = (message: string) => dispatch({ type: 'notice', message });
   const [cloudConsent, setCloudConsent] = useState(false);
   const [transmissionOpen, setTransmissionOpen] = useState(false);
-  const [dropActive, setDropActive] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState<{ variantId: string; slideId?: string }>();
   const [guideOpen, setGuideOpen] = useState(false);
   const [oneShot, setOneShot] = useState(false);
@@ -409,15 +409,12 @@ export default function App() {
 
   // Mirrors the server (wantsProposals): the first outline of an AI-designed deck made through a monthly plan.
   // A page can be looked at as a picture through a monthly plan when the AI designs (the server checks masking).
-  const canRefine = isSubscription && settings.designMode !== 'template';
+  const canRefine = isSubscription;
   const proposalsExpected =
-    isSubscription &&
-    settings.designMode !== 'template' &&
-    settings.outlineProposals !== false &&
-    (!pickerActive || (aiChoice?.targets[0] !== 'local' && aiChoice?.scope !== 'design'));
+    isSubscription && (!pickerActive || (aiChoice?.targets[0] !== 'local' && aiChoice?.scope !== 'design'));
   /** Makes the samples of the offered directions one after another, without blocking the screen. */
   async function makePreviews(next: Session) {
-    if (next.phase !== 'clarifying' || !next.proposals || settings.proposalPreviews === false) return;
+    if (next.phase !== 'clarifying' || !next.proposals) return;
     if (previewRun.current) previewRun.current.stopped = true;
     const job: { id: string; stopped: boolean; current?: Promise<unknown> } = { id: next.id, stopped: false };
     previewRun.current = job;
@@ -1083,163 +1080,32 @@ export default function App() {
           onProject={() => setProjectsOpen(true)}
         />
       )}
-      <div
-        className={`editor ${dropActive ? 'drop-active' : ''}`}
-        onDragOver={event => {
-          event.preventDefault();
-          if (!session && !busy) setDropActive(true);
-        }}
-        onDragLeave={event => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropActive(false);
-        }}
-        onDrop={event => {
-          event.preventDefault();
-          setDropActive(false);
-          addFiles(event.dataTransfer.files);
-        }}
-      >
-        <div className="materials">
-          <div className="section-label">
-            <Icon name="file" size={14} />
-            資料<span className="optional">任意</span>
-          </div>
-          {documents.length > 0 && (
-            <div className="files">
-              {documents.map(doc => (
-                <div className="file-chip" key={doc.id} title={`${doc.name} · ${doc.characters.toLocaleString()}文字`}>
-                  <Icon name="file" size={13} />
-                  <span>{doc.name}</span>
-                  {!session && (
-                    <button
-                      className="icon-button"
-                      disabled={!!busy}
-                      aria-label={`${doc.name}を外す`}
-                      onClick={() =>
-                        void run('資料を外しています', async signal => {
-                          await api('/documents/' + doc.id, { method: 'DELETE', signal });
-                          setDocuments(previous => previous.filter(item => item.id !== doc.id));
-                          setCloudConsent(false);
-                        })
-                      }
-                    >
-                      <Icon name="close" size={13} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {!session && (
-            <div className="upload-area">
-              <button
-                type="button"
-                className="attachment-button"
-                onClick={() => fileInput.current?.click()}
-                disabled={!!busy || loading || isDemo}
-              >
-                <Icon name="plus" size={16} />
-                資料を追加
-              </button>
-              <span className="upload-hint">
-                PDF / CSV / XLSX / PPTX / TXT / MD{!isDemo && ' · ドロップもできます'}
-              </span>
-              <input
-                ref={fileInput}
-                type="file"
-                className="sr-only"
-                tabIndex={-1}
-                multiple
-                accept=".pdf,.csv,.xlsx,.pptx,.txt,.md"
-                onChange={event => addFiles(event.target.files)}
-              />
-            </div>
-          )}
-          {session && documents.length === 0 && (
-            <span className="upload-hint">{isDemo ? 'サンプル内のデータを使用' : '添付資料なし'}</span>
-          )}
-        </div>
-        <div className="prompt-area">
-          <label className="section-label" htmlFor="prompt">
-            {selectedSlide ? `スライド ${String(selectedSlide.index + 1).padStart(2, '0')} の修正` : 'プロンプト'}
-            {selectedSlide && (
-              <button
-                className="text-link"
-                style={{ marginLeft: 'auto', fontSize: 10 }}
-                onClick={() => setSelectedSlide(undefined)}
-              >
-                取り消す
-              </button>
-            )}
-          </label>
-          <textarea
-            id="prompt"
-            ref={promptInput}
-            value={prompt}
-            onChange={event => setPrompt(event.target.value)}
-            disabled={!!busy || loading || handoffPending || (!session && isDemo)}
-            onKeyDown={event => {
-              if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-            placeholder={
-              selectedSlide
-                ? '変えたいところを教えてください。\n例：説明を短くして、比較グラフを大きく'
-                : session?.recovery?.task === 'plan'
-                  ? '優先する条件や、構成を短くする希望を入力できます。'
-                  : phase === 'clarifying'
-                    ? '質問への回答を入力してください。\nまだ決まっていないことは「おまかせ」で大丈夫です。'
-                    : phase === 'outline'
-                      ? '変えたい構成があれば、ここに入力してください。'
-                      : phase === 'ready'
-                        ? '資料全体の構成を見直す指示、または各スライドの鉛筆ボタンから修正できます。'
-                        : isDemo
-                          ? 'サンプル体験では、実際にAIで作った記録を再生して\n3案の比較・作成・見直しの流れを試せます。'
-                          : '伝えたいことを、自由に。\n例：数学の面白さを、身近な例から紹介したい\n例：添付資料を比べて、違いが伝わるようにまとめて'
-            }
-          />
-        </div>
-        <p className={`prompt-count ${prompt.length > MAX_PROMPT_CHARACTERS ? 'over' : ''}`}>
-          {prompt.length.toLocaleString()} / {MAX_PROMPT_CHARACTERS.toLocaleString()}文字 ·
-          長文は構成確認で条件を整理します
-        </p>
-        <div className="editor-footer">
-          <div className="editor-meta">
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {settings.mode === 'reading' ? '読む資料' : '発表用'}
-            </button>
-            <span className="meta-divider" />
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {typeof settings.slideCount === 'number'
-                ? `表紙込み ${settings.slideCount} 枚`
-                : `枚数おまかせ（最大${MAX_SLIDES}枚）`}
-            </button>
-            <button className="mode-button" onClick={() => setSettingsOpen(true)}>
-              {themeName(settings.themeId) ?? 'テーマおまかせ'}
-            </button>
-          </div>
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void submit()}
-            disabled={!!busy || loading || handoffPending || (!prompt.trim() && (!isDemo || !!session))}
-          >
-            {busy ? <Spinner /> : <Icon name={selectedSlide ? 'edit' : 'arrow'} size={16} />}
-            <span>
-              {handoffPending
-                ? 'AIの返答を待っています'
-                : selectedSlide
-                  ? '修正する'
-                  : !session
-                    ? isDemo
-                      ? 'サンプルを見る'
-                      : '構成を考える'
-                    : '送信'}
-            </span>
-          </button>
-        </div>
-      </div>
+      <PromptEditor
+        session={session}
+        documents={documents}
+        prompt={prompt}
+        selectedSlideIndex={selectedSlide?.index}
+        settings={settings}
+        themeName={themeName(settings.themeId)}
+        sample={isDemo}
+        busy={!!busy}
+        loading={loading}
+        waiting={handoffPending}
+        promptInput={promptInput}
+        fileInput={fileInput}
+        onPrompt={setPrompt}
+        onSubmit={() => void submit()}
+        onAddFiles={addFiles}
+        onRemoveDocument={id =>
+          void run('資料を外しています', async signal => {
+            await api('/documents/' + id, { method: 'DELETE', signal });
+            setDocuments(previous => previous.filter(item => item.id !== id));
+            setCloudConsent(false);
+          })
+        }
+        onClearSlide={() => setSelectedSlide(undefined)}
+        onSettings={() => setSettingsOpen(true)}
+      />
       {!session && isChat && (
         <div className="consent one-shot">
           <input
@@ -1436,7 +1302,7 @@ export default function App() {
                   busy={!!busy || handoffPending}
                   folded={phase === 'outline'}
                   previewing={previewing}
-                  samples={isSubscription && settings.proposalPreviews !== false}
+                  samples={isSubscription}
                   onChoose={chooseProposal}
                 />
               )}
