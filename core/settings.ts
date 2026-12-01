@@ -39,6 +39,18 @@ export function validateLocalEndpoint(endpoint: string): string {
   return url.toString().replace(/\/$/, '');
 }
 
+/** The way of making slides, and switches of earlier experiments. */
+const RETIRED_CHOICES = [
+  'designMode',
+  'autoRepair',
+  'editorialGuide',
+  'visualReview',
+  'outlineProposals',
+  'proposalPreviews',
+  'chatProjects',
+  'chatOpenIn',
+] as const;
+
 export class SettingsStore {
   private value: Settings = {
     provider: 'chat',
@@ -56,6 +68,8 @@ export class SettingsStore {
   async load() {
     try {
       const value = JSON.parse(await storage.readFile(path.join(this.directory, 'settings.json'), 'utf8'));
+      // Choices that are no longer on the screen go back to their defaults (the tests still set them).
+      for (const key of RETIRED_CHOICES) delete value[key];
       // Old cloud settings are migrated without importing their credentials.
       const migrated =
         value.provider === 'claude'

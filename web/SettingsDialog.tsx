@@ -6,7 +6,6 @@ import { MAX_SLIDES } from '../core/shared/contracts';
 import { themes, TEMPLATE_THEME_ID } from '../core/shared/themes';
 import { templateToTheme } from '../core/shared/template-style';
 import { typographyProfiles, withTypography } from '../core/shared/typography';
-import { makingMethod, makingNames, routeOf } from '../core/shared/route';
 import { chatServices } from './ChatHandoffPanel';
 import { SubscriptionConnectionPanel } from './SubscriptionConnectionPanel';
 import { inWebPowerPoint } from './office';
@@ -69,7 +68,6 @@ export function SettingsDialog({
       setSaving(false);
     }
   }
-  const making = makingMethod({ provider: draft.provider, designMode: draft.designMode, canReadHtml: !__HOSTED__ });
   return (
     <Modal
       title="設定"
@@ -229,75 +227,6 @@ export function SettingsDialog({
         </div>
       )}
       <hr className="setting-divider" />
-      {(draft.provider === 'local' || draft.provider === 'subscription') && (
-        <label className="field auto-repair-setting">
-          <span>
-            <input
-              type="checkbox"
-              checked={draft.autoRepair !== false}
-              disabled={saving}
-              onChange={event => setDraft({ ...draft, autoRepair: event.target.checked })}
-            />
-            生成・修正の不備を自動で対処
-          </span>
-          <small>
-            出力上限や形式・出典・文字量の不備に、1回の操作で最大
-            {making === 'template' ? 2 : routeOf(draft.provider).designRetries}
-            回再試行します。それでも通らないページは型で作る・出典を外す・文字を小さくするなどして止めずに仕上げ、「確認のヒント」でお知らせします。切ると、通らなかった所で止めます。
-            {draft.provider === 'subscription' ? '再試行も月額版の利用枠を消費します。' : ''}
-            変更は次の操作から有効です。
-          </small>
-        </label>
-      )}
-      <label className="field">
-        <span>スライドの作り方</span>
-        <select
-          disabled={activeSession || saving}
-          value={draft.designMode ?? 'html'}
-          onChange={event => setDraft({ ...draft, designMode: event.target.value as Settings['designMode'] })}
-        >
-          <option value="html">HTML/CSSで書かせる — AIがWebページとして書き、アプリが図形に変換（既定）</option>
-          <option value="free">座標で書かせる — AIが図形の位置と大きさを数値で決める</option>
-          <option value="template">型に当てはめる — 121種類の配置から選ぶ</option>
-        </select>
-        <small>
-          この設定では
-          <b>{makingNames[making]}</b>
-          で作ります。HTML/CSSを読み取れるのは、インストール版で月額版の自動作成かローカルLLMを使うときです。それ以外は自動で座標に、インストールしない版のローカルLLMは型に切り替えます。HTML/CSSと座標では、デザインの型や見本をAIに渡しません。
-        </small>
-      </label>
-      {draft.designMode !== 'template' && (
-        <label className="field auto-repair-setting">
-          <span>
-            <input
-              type="checkbox"
-              checked={draft.editorialGuide !== false}
-              disabled={activeSession || saving}
-              onChange={event => setDraft({ ...draft, editorialGuide: event.target.checked })}
-            />
-            人が吟味した資料にする常設指示を使う（推奨）
-          </span>
-          <small>
-            見た目は指定せず、中身・言葉・組み立てについてだけ指示します。具体性のない一般論、決まり文句、型どおりのページ、根拠のない誇張を避け、事実と推測を分けて書くよう求めます。
-          </small>
-        </label>
-      )}
-      {making === 'html' && (
-        <label className="field auto-repair-setting">
-          <span>
-            <input
-              type="checkbox"
-              checked={draft.visualReview !== false}
-              disabled={activeSession || saving}
-              onChange={event => setDraft({ ...draft, visualReview: event.target.checked })}
-            />
-            描画したページを画像でAIに見直させて仕上げる
-          </span>
-          <small>
-            資料を表示したあと、描いたページの画像をAIに見せ、図と説明の食い違いや目立つ崩れなどの気づきを「確認のヒント」に表示します。自動では直しません。直すページは、選んで指示するか「見直す」を押します。数十秒ほどかかります。ローカルLLMでは、画像を読めるモデルのときだけ見直します（型に切り替えたページに目立つ問題が見つかったときだけ、そのページをHTMLで作り直します。直す前に戻せます）。伏せ字を使うプロジェクトでは行いません。オフでも、各ページの「見直す」で選んだページだけ見直せます。
-          </small>
-        </label>
-      )}
       {draft.designMode !== 'template' && !__HOSTED__ && ['subscription', 'chat'].includes(draft.provider) && (
         <label className="field auto-repair-setting">
           <span>
@@ -313,38 +242,6 @@ export function SettingsDialog({
             AIが写真を置く場所と英語の検索語を決め、アプリがWikimedia Commonsで自由に使える画像（CC0・CC BY・CC
             BY-SAなど）を探して入れます。作者と利用条件はページ下端と発表者ノートに記載します。検索語はWikimedia
             Commonsに送られます。伏せ字を使うプロジェクト、ローカルLLM、デザインだけを依頼するときは探しません。
-          </small>
-        </label>
-      )}
-      {draft.designMode !== 'template' && draft.provider === 'subscription' && (
-        <label className="field auto-repair-setting">
-          <span>
-            <input
-              type="checkbox"
-              checked={draft.outlineProposals !== false}
-              disabled={activeSession || saving}
-              onChange={event => setDraft({ ...draft, outlineProposals: event.target.checked })}
-            />
-            方向の違う構成案を3つ出して選ぶ
-          </span>
-          <small>
-            最初の構成案で、AIが考えられる方向とその「ありがちさ」を挙げ、定番から外れた案を含む3案を出します。各案には向いている場面とAIのおすすめが付き、これまでに選んだ案と評価から、好みに近い順に並べます。構成案の作成に1分ほどかかります。
-          </small>
-        </label>
-      )}
-      {draft.designMode !== 'template' && draft.provider === 'subscription' && draft.outlineProposals !== false && (
-        <label className="field auto-repair-setting">
-          <span>
-            <input
-              type="checkbox"
-              checked={draft.proposalPreviews !== false}
-              disabled={activeSession || saving}
-              onChange={event => setDraft({ ...draft, proposalPreviews: event.target.checked })}
-            />
-            3案それぞれの見本（表紙と特徴的な1枚）を作る
-          </span>
-          <small>
-            案のカードを出したあと、1案ずつ見本を作って表示します。選んだ案の見本のページは、本番の資料にそのまま使います。AIの呼び出しが3回、時間が1案30秒前後増えます。見本ができる前でも案は選べます。
           </small>
         </label>
       )}

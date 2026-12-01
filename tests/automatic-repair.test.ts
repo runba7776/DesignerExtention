@@ -350,7 +350,7 @@ test('automatic repair can be disabled for an active session, and saved instruct
       return reply({ ...f.deck.slides[1], title: '手動の再開で修正' });
     });
     await f.settings.update({ autoRepair: false });
-    assert.equal((await new SettingsStore(f.dir).load()).get().autoRepair, false);
+    assert.equal((await new SettingsStore(f.dir).load()).get().autoRepair, true, 'not on the screen: back on after a restart');
     await engine.revise(session.id, { slideId: 'slide-2', instruction: '保存して再開する修正' });
     assert.equal(revisions, 1);
     assert.equal(session.repairReport, undefined);
@@ -492,6 +492,7 @@ test('authenticated HTTP revision keeps the deck and safe instructions on failur
       authToken: token,
       port,
       dataDir: f.dir,
+      settings: f.settings,
       webRoot: f.dir,
       artifactRoot: path.join(f.dir, 'artifacts'),
       nativeAvailable: () => false,

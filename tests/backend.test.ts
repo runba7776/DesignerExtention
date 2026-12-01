@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
@@ -416,4 +416,34 @@ test('local provider asks the model not to think, holds answers to their shape a
     }).complete({ system: 's', content: 'c', maxTokens: 100 }),
     /10分以内に終わりませんでした/,
   );
+});
+
+test('choices no longer on the screen go back to their defaults when settings are loaded', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'de-retired-'));
+  try {
+    await writeFile(
+      path.join(dir, 'settings.json'),
+      JSON.stringify({
+        provider: 'chat',
+        model: 'chat-session',
+        mode: 'reading',
+        designMode: 'template',
+        autoRepair: false,
+        visualReview: false,
+        outlineProposals: false,
+        imageSearch: false,
+        chatOpenIn: 'app',
+      }),
+    );
+    const loaded = (await new SettingsStore(dir).load()).get() as unknown as Record<string, unknown>;
+    assert.equal(loaded.mode, 'reading', 'a choice still on the screen is kept');
+    assert.equal(loaded.imageSearch, false, 'so is the photo switch');
+    assert.equal(loaded.designMode, undefined);
+    assert.equal(loaded.autoRepair, true);
+    assert.equal(loaded.visualReview, true);
+    assert.equal(loaded.outlineProposals, true);
+    assert.equal(loaded.chatOpenIn, undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

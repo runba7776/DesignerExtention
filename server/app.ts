@@ -35,6 +35,8 @@ export interface AppOptions {
     'status' | 'connect' | 'refresh' | 'disconnect' | 'binding' | 'createProvider'
   >;
   historyCipher?: HistoryCipher;
+  /** A settings store the caller already set up (tests set choices that are not on the screen). */
+  settings?: SettingsStore;
 }
 
 const asyncRoute =
@@ -46,7 +48,7 @@ export async function createApp(options: AppOptions) {
   if (options.authToken.length < 32) throw new Error('起動トークンが短すぎます。');
   const app = express();
   app.disable('x-powered-by');
-  const settings = await new SettingsStore(options.dataDir).load();
+  const settings = options.settings ?? (await new SettingsStore(options.dataDir).load());
   const projects = await new ProjectStore(options.dataDir).load();
   if (!projects.list().some(project => project.id === settings.get().activeProjectId))
     await settings.update({ activeProjectId: DEFAULT_PROJECT_ID });
