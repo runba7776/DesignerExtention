@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import {
   FREE_CHAT_BATCH_SIZE,
   CHAT_GENERATION_BATCH_SIZE,
   CHAT_READING_BATCH_SIZE,
   READING_BATCH_SIZE,
   OUTLINE_PROPOSALS,
-  type ChatService,
   type DeckSpec,
   type Outline,
   type Session,

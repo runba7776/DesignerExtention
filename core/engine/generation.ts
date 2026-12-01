@@ -23,7 +23,7 @@ import { makingNames, writerName } from '../shared/route.js';
 import type { SessionEngine } from '../engine.js';
 import type { FitDraft, GenerationDraft, AiRun, SessionState } from './session-state.js';
 import type { Session } from '../shared/contracts.js';
-import { GENERATION_CALL_LIMIT, MAX_VARIANTS, SESSION_CALL_LIMIT } from './session-state.js';
+import { GENERATION_CALL_LIMIT, SESSION_CALL_LIMIT } from './session-state.js';
 import { sameContent, knownTheme, continued, factValues, plainOutline, deckFindings } from './helpers.js';
 
 /** One page the AI could not get right, and what is known about it. cause: content (the AI's page did not pass)

@@ -4,7 +4,6 @@ import type {
   SendScope,
   ChatService,
   DeckSpec,
-  DeckVariant,
   Outline,
   ReviewHint,
   Session,

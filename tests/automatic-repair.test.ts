@@ -12,7 +12,7 @@ import { AppError } from '../core/errors.js';
 import { parseDocument } from '../core/documents.js';
 import { assertTextFits } from '../core/text-fit.js';
 import { createApp } from '../server/app.js';
-import type { DeckSpec, Outline, Session } from '../core/shared/contracts.js';
+import type { Session } from '../core/shared/contracts.js';
 
 const render = async () => ({ artifactId: 'test', pptxUrl: 'test.pptx', thumbnails: [], warnings: [], native: false });
 const usage = { ...emptyUsage(), calls: 1, inputTokens: 10, outputTokens: 20 };
@@ -350,7 +350,11 @@ test('automatic repair can be disabled for an active session, and saved instruct
       return reply({ ...f.deck.slides[1], title: '手動の再開で修正' });
     });
     await f.settings.update({ autoRepair: false });
-    assert.equal((await new SettingsStore(f.dir).load()).get().autoRepair, true, 'not on the screen: back on after a restart');
+    assert.equal(
+      (await new SettingsStore(f.dir).load()).get().autoRepair,
+      true,
+      'not on the screen: back on after a restart',
+    );
     await engine.revise(session.id, { slideId: 'slide-2', instruction: '保存して再開する修正' });
     assert.equal(revisions, 1);
     assert.equal(session.repairReport, undefined);

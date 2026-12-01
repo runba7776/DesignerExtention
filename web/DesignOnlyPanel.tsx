@@ -47,7 +47,7 @@ export function DesignOnlyPanel({
     return index < 0 ? '' : `${letter(index)}（${variants[index].label}）`;
   };
   return (
-    <section className="combine-panel" aria-label="内容を送らずにデザインだけ頼む">
+    <section className="design-request" aria-label="内容を送らずにデザインだけ頼む">
       {variants.length < 3 && base && (
         <div className="design-only">
           <h4>内容を送らずにデザインだけ頼む</h4>
@@ -55,7 +55,7 @@ export function DesignOnlyPanel({
             選択中の案（{name(base.id)}
             ）の文章・数値・資料は送りません。送るのは、文字の枠の役割と文字数（〇・0・xで伏せた見本）、グラフと表の形、色の名前だけです。返ってきたデザインに、このPCで内容を入れて新しい案にします。ローカルLLMで作った資料にも使えます。
           </p>
-          <div className="combine-alternate">
+          <div className="design-request-form">
             <label className="field compact">
               <span>デザインを頼むAI</span>
               <select
@@ -143,7 +143,7 @@ export function DesignOnlyPanel({
             ))}
           </ul>
         ) : (
-          <p className="combine-stats">まだ送信記録はありません。</p>
+          <p className="send-log-empty">まだ送信記録はありません。</p>
         ))}
     </section>
   );

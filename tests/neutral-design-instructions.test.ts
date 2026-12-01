@@ -36,10 +36,7 @@ const palette = {
 };
 
 test('free-design instructions carry no design preference: no themes, fonts, chart advice or spacing advice', () => {
-  for (const prompt of [
-    freeSystemPrompt('plan'),
-    freeSystemPrompt('generate'),
-  ]) {
+  for (const prompt of [freeSystemPrompt('plan'), freeSystemPrompt('generate')]) {
     for (const theme of themeCatalog())
       assert.ok(!prompt.includes(theme.description), `no theme description: ${theme.id}`);
     assert.doesNotMatch(prompt, /テーマ候補|書体候補|"paper"|UD Digi|BIZ UDP|項目名が長い場合にも向く|少し余裕|予備/);

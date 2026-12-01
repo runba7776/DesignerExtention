@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Settings, ProviderKind, TemplateTheme } from '../core/shared/contracts';
 import { api } from './api';
 import { Icon, Modal, Spinner } from './ui';

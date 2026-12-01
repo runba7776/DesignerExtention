@@ -1,4 +1,3 @@
-
 // Minimal Office.js surface used by the task pane. office.js is loaded from
 // Microsoft's CDN only on taskpane.html, so every call is feature-detected.
 type Loadable<T> = T & { load: (props: string) => void };

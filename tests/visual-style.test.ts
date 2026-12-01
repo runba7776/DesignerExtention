@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { compileDeck } from '../core/shared/layouts';
 import { sampleDeck, sampleSlide } from '../core/shared/layout-samples';
 import { themes, themeCatalog } from '../core/shared/themes';
-import { typographyProfiles, withTypography } from '../core/shared/typography';
+import { typographyProfiles } from '../core/shared/typography';
 import { contrast, itemColor, panelFill, readableColor } from '../core/shared/color';
 import { SettingsStore } from '../core/settings';
 import { SessionEngine } from '../core/engine';

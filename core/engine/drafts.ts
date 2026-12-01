@@ -1,17 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { ChartType, ChatService, DeckSpec, DeckVariant, SlideSpec } from '../shared/contracts.js';
+import type { ChartType, DeckSpec } from '../shared/contracts.js';
 import { AppError } from '../errors.js';
-import { validateDeck, validateSlide, validateTheme, validateTypography } from '../validation.js';
+import { validateSlide, validateTheme, validateTypography } from '../validation.js';
 import { themes, TEMPLATE_THEME_ID } from '../shared/themes.js';
-import { fitProblems, assertTextFits } from '../text-fit.js';
+import { assertTextFits } from '../text-fit.js';
 import { diversifyDeck, fittingLayouts } from '../shared/layout-selection.js';
 import { compatibleChartTypes } from '../shared/charts.js';
 import { AI_THEME_ID } from '../shared/ai-theme.js';
 import type { SessionEngine } from '../engine.js';
 import { MAX_VARIANTS } from './session-state.js';
-import { chatServiceName } from './helpers.js';
 
-/** Other drafts of the same outline: other looks, other AIs, combining pages, and changing theme, layout or chart. */
+/** Other drafts of the same outline (other looks), and changing theme, layout or chart. */
 export class DraftService {
   constructor(private readonly engine: SessionEngine) {}
 

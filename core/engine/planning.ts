@@ -26,7 +26,7 @@ import { repairReason } from '../repair-policy.js';
 import { TEMPLATE_THEME_ID } from '../shared/themes.js';
 import type { SessionEngine } from '../engine.js';
 import type { SessionState } from './session-state.js';
-import { PROPOSAL_CHOICES_FILE, MAX_VARIANTS, SESSION_CALL_LIMIT } from './session-state.js';
+import { PROPOSAL_CHOICES_FILE, SESSION_CALL_LIMIT } from './session-state.js';
 import { darkPalette, chatServiceName, settingsFor } from './helpers.js';
 import { routeOf } from '../shared/route.js';
 

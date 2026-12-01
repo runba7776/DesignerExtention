@@ -15,7 +15,6 @@ import { SettingsStore } from './settings.js';
 import type { HtmlLayout } from './hosts.js';
 import type { ImageStore } from './hosts.js';
 import { ProjectStore } from './projects.js';
-import { fillBlanks } from './shared/blanks.js';
 import { AiCalls } from './engine/ai-calls.js';
 import { PageRules } from './engine/page-rules.js';
 import { LibraryService } from './engine/library.js';

@@ -1,13 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { storage } from './storage.js';
 import path from 'node:path';
-import type {
-  HistoryEntry,
-  HistoryVersion,
-  Session,
-  RenderResult,
-  VariantOrigin,
-} from './shared/contracts.js';
+import type { HistoryEntry, HistoryVersion, Session, RenderResult, VariantOrigin } from './shared/contracts.js';
 import { MAX_PROMPT_CHARACTERS } from './shared/contracts.js';
 import { documentContext, DOCUMENT_LIMITS, type ParsedDocument } from './document-model.js';
 import { AppError, requireText } from './errors.js';
