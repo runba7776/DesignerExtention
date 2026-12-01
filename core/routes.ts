@@ -80,21 +80,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       path: '/projects/:id/template',
       handler: ({ params }) => engine.setProjectTemplate(params.id, null),
     },
-    {
-      method: 'GET',
-      path: '/projects/:id/design-pack',
-      headers: { 'Content-Disposition': 'attachment; filename="Designer-Extension-design-set.json"' },
-      handler: ({ params }) => engine.exportDesignPack(params.id),
-    },
-    {
-      method: 'POST',
-      path: '/projects/:id/design-pack',
-      handler: ({ params, body }) => {
-        if (new TextEncoder().encode(JSON.stringify(body ?? {})).length > 256 * 1024)
-          throw new AppError(413, '共有用デザイン設定は256 KB以内です。');
-        return engine.importDesignPack(params.id, body);
-      },
-    },
     { method: 'GET', path: '/settings', handler: () => settings.get() },
     {
       method: 'PUT',
@@ -199,23 +184,6 @@ export function apiRoutes(ctx: RouteContext): Route[] {
       handler: ({ params, body }) => engine.restoreHistory(params.id, body?.duplicate === true),
     },
     { method: 'DELETE', path: '/history/:id', handler: ({ params }) => engine.removeHistory(params.id) },
-    { method: 'GET', path: '/designs', handler: ({ query: q }) => engine.listDesigns(query(q.projectId)) },
-    {
-      method: 'POST',
-      path: '/designs/:id/vote',
-      handler: ({ params, body }) => engine.voteDesign(params.id, body?.delta ?? 1),
-    },
-    { method: 'DELETE', path: '/designs/:id', handler: ({ params }) => engine.removeDesign(params.id) },
-    {
-      method: 'POST',
-      path: '/sessions/:id/designs',
-      handler: ({ params, body }) => engine.saveDesign(params.id, body ?? {}),
-    },
-    {
-      method: 'POST',
-      path: '/sessions/:id/apply-design',
-      handler: ({ params, body }) => engine.applyDesign(params.id, body ?? {}),
-    },
     { method: 'POST', path: '/sessions/:id/save', handler: ({ params }) => engine.saveHistory(params.id) },
     {
       method: 'POST',

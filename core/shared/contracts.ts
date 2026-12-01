@@ -113,7 +113,6 @@ export interface Settings {
   imageSearch?: boolean;
   chatService?: ChatService;
   subscriptionService?: SubscriptionService;
-  preferredDesignId?: string;
   activeProjectId?: string;
   designMode?: DesignMode;
   localModel?: string;
@@ -679,21 +678,6 @@ export interface HistoryVersion {
   savedAt: string;
   title: string;
   slides: number;
-}
-/** Only reusable visual style is saved here; slide text and source documents are excluded. */
-export interface DesignEntry {
-  id: string;
-  name: string;
-  mode: OutputMode;
-  themeId: string;
-  palette?: Theme;
-  typographyId?: string;
-  layoutIds: string[];
-  createdAt: string;
-  updatedAt: string;
-  votes: number;
-  projectId?: string;
-  thumbnail?: string;
 }
 export interface RestoredPresentation {
   session: Session;

@@ -18,7 +18,6 @@ import { completeSlidePrefix } from '../partial-generation.js';
 import { repairReason } from '../repair-policy.js';
 import { fitProblems, applySummaries, assertTextFits } from '../text-fit.js';
 import { diversifyDeck, improveTextFit } from '../shared/layout-selection.js';
-import { applySavedDesign } from '../design-application.js';
 import { deckBlanks, fillBlanks } from '../shared/blanks.js';
 import { makingNames, writerName } from '../shared/route.js';
 import type { SessionEngine } from '../engine.js';
@@ -163,8 +162,6 @@ export class GenerationService {
       const typography = state.settings.typographyId;
       deck.typographyId =
         typography && typography !== 'auto' ? typography : (outline.typographyId ?? deck.typographyId);
-      if (state.settings.preferredDesignId && state.design)
-        deck = applySavedDesign(deck, state.design, false, this.engine.pages.templateTheme(state)).deck;
       const draft = state.draft;
       if (draft && !draft.fit)
         draft.fit = { deck: improveTextFit(deck), batchSize: READING_BATCH_SIZE, singleFailures: 0 };
@@ -214,8 +211,6 @@ export class GenerationService {
   private async finishDeck(state: SessionState, outline: Outline, fitted: DeckSpec) {
     let deck = fitted;
     deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-    if (state.settings.preferredDesignId && state.design)
-      deck = applySavedDesign(deck, state.design, true, this.engine.pages.templateTheme(state)).deck;
     assertTextFits(deck);
     state.session.outline = outline;
     const ai = writerName(this.engine.route(state), state.settings.subscriptionService);

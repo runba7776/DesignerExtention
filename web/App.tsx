@@ -4,7 +4,6 @@ import type {
   ChartType,
   ChatService,
   DeckVariant,
-  DesignEntry,
   DocumentInfo,
   ProjectProfile,
   RenderResult,
@@ -28,7 +27,6 @@ import { HistoryDialog } from './HistoryDialog';
 import { LayoutDialog } from './LayoutDialog';
 import { ChartDialog } from './ChartDialog';
 import { ChatHandoffPanel, chatServices } from './ChatHandoffPanel';
-import { DesignDialog, SaveDesignDialog } from './DesignDialog';
 import { subscriptionNames } from './SubscriptionConnectionPanel';
 import { ProjectDialog } from './ProjectDialog';
 import { DesignOnlyPanel } from './DesignOnlyPanel';
@@ -131,8 +129,6 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [designsOpen, setDesignsOpen] = useState(false);
-  const [saveDesignTarget, setSaveDesignTarget] = useState<{ variantId: string; slideId?: string; name: string }>();
   const [chartPicker, setChartPicker] = useState<{ variantId: string; index: number }>();
   const [layoutPicker, setLayoutPicker] = useState<'catalog' | { variantId: string; index: number }>();
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
@@ -1026,59 +1022,11 @@ export default function App() {
       setNotice('このPCの履歴に保存しました。');
     });
   }
-  function saveDesign(name: string) {
-    if (!session || !saveDesignTarget) return;
-    const target = saveDesignTarget;
-    void run('良かったデザインを保存しています', async signal => {
-      await api<DesignEntry>(`/sessions/${session.id}/designs`, {
-        method: 'POST',
-        body: JSON.stringify({ variantId: target.variantId, slideId: target.slideId, name }),
-        signal,
-      });
-      setSaveDesignTarget(undefined);
-      setNotice('デザインを保存し、1票を記録しました。お気に入りから再利用できます。');
-    });
-  }
-  function applyDesign(designId: string) {
-    if (!session || !currentVariant) return;
-    const variantId = currentVariant.id;
-    void run('お気に入りのデザインを適用しています', async signal => {
-      const next = await api<Session>(`/sessions/${session.id}/apply-design`, {
-        method: 'POST',
-        body: JSON.stringify({ variantId, designId }),
-        signal,
-      });
-      updateSession(next);
-      setDesignsOpen(false);
-      await nativePreview(
-        next,
-        next.variants.find(v => v.id === variantId),
-        signal,
-      );
-      setNotice('本文を保持してデザインを適用しました。AIは呼び出していません。');
-    });
-  }
-  async function preferDesign(entry: DesignEntry | undefined) {
-    setSettings(
-      await api<Settings>('/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          ...settings,
-          preferredDesignId: entry?.id ?? '',
-          ...(entry ? { themeId: entry.themeId, typographyId: entry.typographyId ?? 'auto' } : {}),
-        }),
-      }),
-    );
-  }
   async function selectProject(project: ProjectProfile) {
     setSettings(
       await api<Settings>('/settings', {
         method: 'PUT',
-        body: JSON.stringify({
-          ...settings,
-          activeProjectId: project.id,
-          ...(settings.activeProjectId === project.id ? {} : { preferredDesignId: '' }),
-        }),
+        body: JSON.stringify({ ...settings, activeProjectId: project.id }),
       }),
     );
   }
@@ -1086,7 +1034,7 @@ export default function App() {
     setSettings(
       await api<Settings>('/settings', {
         method: 'PUT',
-        body: JSON.stringify({ ...settings, themeId: TEMPLATE_THEME_ID, preferredDesignId: '' }),
+        body: JSON.stringify({ ...settings, themeId: TEMPLATE_THEME_ID }),
       }),
     );
     setProjectsOpen(false);
@@ -1387,7 +1335,6 @@ export default function App() {
         providerLabel={providerLabel[activeProvider]}
         onProjects={() => setProjectsOpen(true)}
         onHistory={() => setHistoryOpen(true)}
-        onDesigns={() => setDesignsOpen(true)}
         onLayouts={() => setLayoutPicker('catalog')}
         onSettings={() => setSettingsOpen(true)}
       />
@@ -1592,13 +1539,6 @@ export default function App() {
                   hasTemplate={!!projectTemplate}
                   busy={!!busy || handoffPending}
                   onTheme={changeTheme}
-                  onSaveDesign={() =>
-                    currentVariant &&
-                    setSaveDesignTarget({
-                      variantId: currentVariant.id,
-                      name: `${themeName(currentVariant.deck.themeId) ?? 'お気に入り'}のデザイン`,
-                    })
-                  }
                 />
                 {currentVariant && (
                   <SlideGrid
@@ -1613,8 +1553,6 @@ export default function App() {
                       onRefine: canRefine ? refineSlide : undefined,
                       onChart: (variantId, index) => setChartPicker({ variantId, index }),
                       onSources: (variantId, slideId) => setSourcesOpen({ variantId, slideId }),
-                      onSaveDesign: (variantId, slideId, index) =>
-                        setSaveDesignTarget({ variantId, slideId, name: `スライド${index + 1}のデザイン` }),
                       onRevise: revise,
                     }}
                   />
@@ -1698,22 +1636,6 @@ export default function App() {
           onClose={() => setHistoryOpen(false)}
         />
       )}
-      {designsOpen && activeProject && (
-        <DesignDialog
-          busy={!!busy}
-          canApply={phase === 'ready' && !!currentVariant && !handoffPending}
-          preferredId={settings.preferredDesignId}
-          projectId={activeProjectId}
-          projectName={activeProject.name}
-          onApply={applyDesign}
-          onPrefer={preferDesign}
-          onDeleted={id => {
-            if (settings.preferredDesignId === id)
-              setSettings(previous => ({ ...previous, preferredDesignId: undefined }));
-          }}
-          onClose={() => setDesignsOpen(false)}
-        />
-      )}
       {projectsOpen && (
         <ProjectDialog
           projects={projects}
@@ -1735,14 +1657,6 @@ export default function App() {
           variantId={sourcesOpen.variantId}
           focusSlideId={sourcesOpen.slideId}
           onClose={() => setSourcesOpen(undefined)}
-        />
-      )}
-      {saveDesignTarget && (
-        <SaveDesignDialog
-          initialName={saveDesignTarget.name}
-          busy={!!busy}
-          onSave={saveDesign}
-          onClose={() => setSaveDesignTarget(undefined)}
         />
       )}
       {settingsOpen && (

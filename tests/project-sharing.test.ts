@@ -4,12 +4,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ProjectStore } from '../core/projects.js';
-import { DesignLibraryStore } from '../core/design-library.js';
 import { SettingsStore } from '../core/settings.js';
 import { SessionEngine } from '../core/engine.js';
-import { demoDeck, demoOutline } from '../core/demo.js';
 
-test('projects keep guidance local and design sharing exports only reusable visual settings', async () => {
+test('projects keep guidance local and keep their histories apart', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'designer-project-sharing-'));
   try {
     const projects = await new ProjectStore(directory).load(),
@@ -20,37 +18,7 @@ test('projects keep guidance local and design sharing exports only reusable visu
       guidance: 'SENSITIVE_PROJECT_GUIDANCE',
     });
     await settings.update({ activeProjectId: source.id });
-    const library = new DesignLibraryStore(directory),
-      deck = demoDeck(demoOutline('PRIVATE_PRESENTATION_TITLE', 'presentation', [], 6));
-    await library.save(deck, {
-      name: 'Clean comparison',
-      projectId: source.id,
-      thumbnail: '/api/artifacts/private-preview/slide-1.png',
-    });
-    const pack = await library.exportPack(source.id),
-      serialized = JSON.stringify(pack);
-    assert.equal(pack.format, 'designer-extension-design-set');
-    assert.doesNotMatch(
-      serialized,
-      /SENSITIVE_AUDIENCE|SENSITIVE_PROJECT_GUIDANCE|PRIVATE_PRESENTATION_TITLE|private-preview|thumbnail/,
-    );
-    assert.deepEqual(Object.keys(pack.designs[0] as object).sort(), ['layoutIds', 'mode', 'name', 'themeId', 'votes']);
-
     const target = await projects.create({ name: 'Seminar', audience: '別の読者', guidance: '別の方針' });
-    assert.deepEqual(await library.importPack(target.id, pack), { imported: 1 });
-    const imported = (await library.list(target.id)).entries;
-    assert.equal(imported.length, 1);
-    assert.notEqual(imported[0].id, (await library.list(source.id)).entries[0].id);
-    assert.equal(imported[0].thumbnail, undefined);
-    assert.equal((await library.list(source.id)).entries.length, 1);
-    await assert.rejects(
-      library.importPack(target.id, {
-        ...pack,
-        designs: [pack.designs[0], { ...pack.designs[0], layoutIds: ['not-a-layout'] }],
-      }),
-      /構図/,
-    );
-    assert.equal((await library.list(target.id)).entries.length, 1, 'invalid packs do not partially import');
     assert.equal((await new SettingsStore(directory).load()).get().activeProjectId, source.id);
     const profile = JSON.parse(await readFile(path.join(directory, 'projects.json'), 'utf8'));
     assert.equal(profile.projects.find((p: any) => p.id === source.id).guidance, 'SENSITIVE_PROJECT_GUIDANCE');
@@ -84,8 +52,6 @@ test('projects keep guidance local and design sharing exports only reusable visu
     assert.equal(targetPresentation.projectId, target.id);
     assert.equal((await engine.listHistory(source.id)).entries.length, 1);
     assert.equal((await engine.listHistory(target.id)).entries.length, 1);
-    assert.equal((await engine.listDesigns(source.id)).entries.length, 1);
-    assert.equal((await engine.listDesigns(target.id)).entries.length, 1);
     await settings.update({ provider: 'chat' });
     const chatSession = await engine.create({ prompt: '方針の継承を確認' }, []);
     assert.match(chatSession.chatHandoff!.instruction, /別の読者/);

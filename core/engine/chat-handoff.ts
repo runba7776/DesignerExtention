@@ -20,7 +20,6 @@ import { repairReason } from '../repair-policy.js';
 import { fitProblems, applySummaries, assertTextFits } from '../text-fit.js';
 import { candidateLayoutIds, diversifyDeck, improveTextFit } from '../shared/layout-selection.js';
 import { prepareChatHandoff, parseChatResponse } from '../chat-handoff.js';
-import { applySavedDesign } from '../design-application.js';
 import { fillBlanks } from '../shared/blanks.js';
 import type { SessionEngine } from '../engine.js';
 import type { ChatDraft, SessionState } from './session-state.js';
@@ -62,12 +61,7 @@ export class ChatHandoffService {
     };
     this.exposeChat(state);
   }
-  prepareChatGeneration(
-    state: SessionState,
-    outline: Outline,
-    issues?: string[],
-    correctionCode?: string,
-  ) {
+  prepareChatGeneration(state: SessionState, outline: Outline, issues?: string[], correctionCode?: string) {
     this.engine.checkChatMode(state);
     const key = JSON.stringify({ outline, messages: state.session.messages, settings: state.settings });
     if (state.draft?.key !== key)
@@ -448,8 +442,6 @@ export class ChatHandoffService {
   async finishChatDeck(state: SessionState, deck: DeckSpec, pending: ChatDraft) {
     if (pending.purpose === 'generate' && state.session.outline)
       deck = fillBlanks(deck, factValues(state.session.outline)).deck;
-    if (pending.purpose === 'generate' && state.settings.preferredDesignId && state.design)
-      deck = applySavedDesign(deck, state.design, false, this.engine.pages.templateTheme(state)).deck;
     const problems = fitProblems(deck).slice(0, READING_BATCH_SIZE);
     if (problems.length) {
       state.chat = { ...pending, task: 'summarize', payload: { slides: problems }, summaryDeck: deck };
@@ -499,8 +491,6 @@ export class ChatHandoffService {
       );
     } else {
       deck = diversifyDeck(deck, state.session.id, this.engine.recentLayouts);
-      if (state.settings.preferredDesignId && state.design)
-        deck = applySavedDesign(deck, state.design, true, this.engine.pages.templateTheme(state)).deck;
       assertTextFits(deck);
       const ai = chatServiceName(
         state.chat?.service ??

@@ -1,27 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { storage } from '../storage.js';
 import path from 'node:path';
-import {
-  MAX_SLIDES,
-  type RestoredPresentation,
-  type Session,
-  type Settings,
-  type SourceReport,
-} from '../shared/contracts.js';
+import type { RestoredPresentation, Session, SourceReport } from '../shared/contracts.js';
 import { documentSummary } from '../document-model.js';
-import { AppError, requireText } from '../errors.js';
+import { AppError } from '../errors.js';
 import { emptyUsage } from '../providers.js';
-import { themes } from '../shared/themes.js';
 import { AI_THEME_ID } from '../shared/ai-theme.js';
 import { assertTextFits } from '../text-fit.js';
 import { listLayouts } from '../shared/layouts.js';
-import { applySavedDesign } from '../design-application.js';
 import { auditSlide } from '../shared/source-audit.js';
 import type { SessionEngine } from '../engine.js';
 import type { SessionState } from './session-state.js';
 import { routeOf } from '../shared/route.js';
 
-/** Projects, history, favourite designs and rendering of saved work. */
+/** Projects, history and rendering of saved work. */
 export class LibraryService {
   constructor(private readonly engine: SessionEngine) {}
 
@@ -40,101 +32,6 @@ export class LibraryService {
   }
   async historyVersions(id: string) {
     return { versions: await this.engine.history.versions(id) };
-  }
-  listDesigns(projectId?: string) {
-    const selected = projectId ?? this.engine.options.settings.get().activeProjectId;
-    this.engine.projects.get(selected);
-    return this.engine.designs.list(selected);
-  }
-  voteDesign(id: string, delta: unknown = 1) {
-    if (delta !== 1 && delta !== -1) throw new AppError(400, '投票は1回ずつ変更してください。');
-    return this.engine.designs.vote(id, delta);
-  }
-  async removeDesign(id: string) {
-    const design = await this.engine.designs.load(id);
-    if (design.projectId !== this.engine.options.settings.get().activeProjectId)
-      throw new AppError(403, '別のプロジェクトのお気に入りは削除できません。', 'PROJECT_MISMATCH');
-    await this.engine.designs.remove(id);
-    if (this.engine.options.settings.get().preferredDesignId === id)
-      await this.engine.options.settings.update({ preferredDesignId: '' });
-    return { ok: true };
-  }
-  async exportDesignPack(projectId: string) {
-    const project = this.engine.projects.get(projectId);
-    const pack = await this.engine.designs.exportPack(projectId);
-    return project.template ? { ...pack, template: project.template } : pack;
-  }
-  async importDesignPack(projectId: string, input: unknown) {
-    this.engine.projects.get(projectId);
-    const pack = input as Record<string, unknown> | null;
-    const hasTemplate =
-      !!pack &&
-      typeof pack === 'object' &&
-      pack.template !== undefined &&
-      pack.format === 'designer-extension-design-set';
-    const designsOnly = hasTemplate ? { ...pack, template: undefined } : input;
-    const imported =
-      hasTemplate && Array.isArray(pack!.designs) && !pack!.designs.length
-        ? { imported: 0 }
-        : await this.engine.designs.importPack(projectId, designsOnly);
-    if (hasTemplate) await this.engine.projects.setTemplate(projectId, pack!.template);
-    return { ...imported, template: hasTemplate };
-  }
-  async saveDesign(id: string, input: { variantId?: unknown; slideId?: unknown; name?: unknown }) {
-    return this.engine.lock(
-      id,
-      async state => {
-        if (state.session.phase !== 'ready')
-          throw new AppError(409, '完成したスライドからデザインを保存してください。');
-        const variant = this.engine.variant(state, input.variantId);
-        const slideId = input.slideId === undefined ? undefined : requireText(input.slideId, 'スライドID', 100);
-        const name = input.name === undefined ? undefined : requireText(input.name, 'デザイン名', 100);
-        const index = slideId ? variant.deck.slides.findIndex(s => s.id === slideId) : 0;
-        if (index < 0) throw new AppError(404, '保存するスライドが見つかりません。');
-        return this.engine.designs.save(variant.deck, {
-          name,
-          slideId,
-          thumbnail: variant.render?.thumbnails[index],
-          projectId: state.session.projectId,
-        });
-      },
-      false,
-    );
-  }
-  async applyDesign(id: string, input: { variantId?: unknown; designId?: unknown }) {
-    return this.engine.lock(id, async state => {
-      if (state.chat) throw new AppError(409, 'AIの返答を取り込むか連携を取り消してから、デザインを適用してください。');
-      const variant = this.engine.variant(state, input.variantId),
-        design = await this.engine.designs.load(requireText(input.designId, 'デザインID', 100));
-      if (design.projectId !== state.session.projectId)
-        throw new AppError(
-          403,
-          '別のプロジェクトのお気に入りは適用できません。デザイン設定を共有用ファイルで取り込んでください。',
-          'PROJECT_MISMATCH',
-        );
-      const styled = applySavedDesign(variant.deck, design, true, this.engine.pages.templateTheme(state));
-      this.engine.pages.verifySources(state, styled.deck.slides, true);
-      variant.deck = styled.deck;
-      delete variant.render;
-      state.session.messages.push({
-        role: 'assistant',
-        text: `保存したデザイン「${design.name}」の配色・書体を適用し、${styled.changed}枚の構図を変更しました。${styled.skipped ? `${styled.skipped}枚は内容の関係・文字量を保つため元の構図を使いました。` : ''}文章・図表の数値・出典を保持し、AIは呼び出していません。`,
-      });
-      return state.session;
-    });
-  }
-  async preferredDesign(settings: Settings, projectId: string, warnings: string[]) {
-    try {
-      if (settings.preferredDesignId) {
-        const explicit = await this.engine.designs.load(settings.preferredDesignId);
-        if (explicit.projectId === projectId) return explicit;
-        warnings.push('指定されたお気に入りは別のプロジェクトにあるため、このプロジェクトのデザインを使います。');
-      }
-      return (await this.engine.designs.list(projectId)).entries.find(entry => entry.mode === settings.mode);
-    } catch {
-      warnings.push('お気に入りデザインを読み取れませんでした。通常のデザイン候補で作成します。');
-      return undefined;
-    }
   }
   async removeHistory(id: string) {
     const affected = [...this.engine.states.values()].filter(s => s.session.historyId === id);
@@ -157,12 +54,8 @@ export class LibraryService {
       revision === undefined ? await this.engine.history.load(id) : await this.engine.history.loadVersion(id, revision);
     this.engine.reserveSession();
     if (revision !== undefined) duplicate = true;
-    const project = this.engine.projects.get(record.session.projectId),
-      priorSettings = this.engine.options.settings.get();
-    await this.engine.options.settings.update({
-      activeProjectId: project.id,
-      ...(priorSettings.activeProjectId !== project.id ? { preferredDesignId: '' } : {}),
-    });
+    const project = this.engine.projects.get(record.session.projectId);
+    await this.engine.options.settings.update({ activeProjectId: project.id });
     const settings = this.engine.options.settings.get(),
       deck = record.session.variants[0].deck;
     settings.mode = deck.mode;
@@ -192,7 +85,6 @@ export class LibraryService {
         ? this.engine.options.subscriptionBinding?.(settings.subscriptionService ?? 'chatgpt')
         : undefined,
       historyRevision: duplicate ? 0 : record.revision,
-      design: await this.preferredDesign(settings, project.id, session.warnings),
     };
     for (const variant of session.variants) {
       this.engine.pages.verifySources(state, variant.deck.slides, true);

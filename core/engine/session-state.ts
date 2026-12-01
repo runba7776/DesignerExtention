@@ -5,7 +5,6 @@ import type {
   ChatService,
   DeckSpec,
   DeckVariant,
-  DesignEntry,
   Outline,
   ReviewHint,
   Session,
@@ -138,7 +137,6 @@ export interface SessionState {
   busy: boolean;
   subscriptionBinding?: string;
   historyRevision?: number;
-  design?: DesignEntry;
   pendingPlan?: { messages: Session['messages']; failures: number };
   draft?: GenerationDraft;
   revision?: RevisionDraft;

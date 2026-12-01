@@ -41,6 +41,7 @@ export function validateLocalEndpoint(endpoint: string): string {
 
 /** The way of making slides, and switches of earlier experiments. */
 const RETIRED_CHOICES = [
+  'preferredDesignId',
   'designMode',
   'autoRepair',
   'editorialGuide',
@@ -169,13 +170,6 @@ export class SettingsStore {
       value.designMode !== 'html'
     )
       throw new AppError(400, 'スライドの作り方を一覧から選んでください。');
-    if (
-      value.preferredDesignId !== undefined &&
-      (typeof value.preferredDesignId !== 'string' ||
-        (value.preferredDesignId !== '' &&
-          !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value.preferredDesignId)))
-    )
-      throw new AppError(400, '保存したデザインの識別子が正しくありません。');
     // The local model is kept apart from the current provider's model, so the local LLM can be
     // chosen at creation next to a monthly service.
     const localModel = value.localModel ?? (value.provider === 'local' ? value.model : undefined);
@@ -217,7 +211,6 @@ export class SettingsStore {
       chatService: chatService as Settings['chatService'],
       subscriptionService: subscriptionService as Settings['subscriptionService'],
       activeProjectId,
-      ...(value.preferredDesignId ? { preferredDesignId: String(value.preferredDesignId) } : {}),
       ...(value.designMode ? { designMode: value.designMode as Settings['designMode'] } : {}),
     };
   }

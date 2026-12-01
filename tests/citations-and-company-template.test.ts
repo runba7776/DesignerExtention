@@ -212,7 +212,7 @@ async function setup(provider: 'demo' | 'chat' | 'local', providerFactory?: () =
   const engine = new SessionEngine({ settings, projects, dataDir: directory, render, providerFactory: factory });
   return { directory, projects, settings, engine, rendered };
 }
-test('company template per project: generation, theme switch, favorites and team sharing', async () => {
+test('company template per project: generation and theme switch', async () => {
   const { directory, projects, settings, engine } = await setup('demo');
   try {
     const template = parseThemeXml(themeXml, 'contoso.potx');
@@ -234,19 +234,6 @@ test('company template per project: generation, theme switch, favorites and team
     assert.equal(switched.variants[0].deck.customTheme, undefined);
     const back = await engine.changeTheme(session.id, { variantId: ready.variants[0].id, themeId: 'template' });
     assert.equal(back.variants[0].deck.themeId, 'template');
-    await engine.saveDesign(session.id, { variantId: ready.variants[0].id, name: '会社の見た目' });
-    const pack = (await engine.exportDesignPack(project.id)) as any;
-    assert.deepEqual(pack.template.colors, template.colors);
-    assert.equal(pack.designs[0].themeId, 'template');
-    assert.doesNotMatch(JSON.stringify(pack), /テンプレート適用の確認/);
-    const team = await engine.createProject({ name: 'チーム' });
-    assert.deepEqual(await engine.importDesignPack(team.id, pack), { imported: 1, template: true });
-    assert.equal(projects.get(team.id).template!.name, 'Contoso & Co');
-    const onlyTemplate = await engine.createProject({ name: 'テンプレートだけ' });
-    assert.deepEqual(await engine.importDesignPack(onlyTemplate.id, { ...pack, designs: [] }), {
-      imported: 0,
-      template: true,
-    });
     await engine.setProjectTemplate(project.id, null);
     await assert.rejects(
       engine.changeTheme(session.id, { variantId: ready.variants[0].id, themeId: 'template' }),

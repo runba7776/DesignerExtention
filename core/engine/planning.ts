@@ -109,7 +109,6 @@ export class PlanningService {
       subscriptionBinding,
       busy: false,
       createdAt: Date.now(),
-      design: await this.engine.library.preferredDesign(settings, project.id, session.warnings),
     };
     this.engine.states.set(session.id, state);
     try {
@@ -436,7 +435,10 @@ export class PlanningService {
   }
   /** What is kept of a pick of the three directions: numbers and yes/no only, per project and session.
    * No text of the request, the outline or the deck. */
-  async remember(state: SessionState, entry: { type: 'choice'; typicality: number; dark: boolean; recommended: boolean }) {
+  async remember(
+    state: SessionState,
+    entry: { type: 'choice'; typicality: number; dark: boolean; recommended: boolean },
+  ) {
     try {
       await storage.mkdir(this.engine.options.dataDir, { recursive: true });
       await storage.appendFile(

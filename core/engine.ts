@@ -14,7 +14,6 @@ import type { Provider } from './providers.js';
 import { SettingsStore } from './settings.js';
 import type { HtmlLayout } from './hosts.js';
 import type { ImageStore } from './hosts.js';
-import { DesignLibraryStore } from './design-library.js';
 import { ProjectStore } from './projects.js';
 import { fillBlanks } from './shared/blanks.js';
 import { AiCalls } from './engine/ai-calls.js';
@@ -59,7 +58,6 @@ export class SessionEngine {
   preferredTheme = 'paper';
   recentLayouts: string[] = [];
   readonly history: HistoryStore;
-  readonly designs: DesignLibraryStore;
   readonly projects: ProjectStore;
 
   // The parts of the work (core/engine/).
@@ -84,19 +82,12 @@ export class SessionEngine {
 
   // The operations the routes call, by part.
 
-  // Projects, history, favourite designs and rendering of saved work.
+  // Projects, history and rendering of saved work.
   readonly listProjects = this.library.listProjects.bind(this.library);
   readonly createProject = this.library.createProject.bind(this.library);
   readonly updateProject = this.library.updateProject.bind(this.library);
   readonly listHistory = this.library.listHistory.bind(this.library);
   readonly historyVersions = this.library.historyVersions.bind(this.library);
-  readonly listDesigns = this.library.listDesigns.bind(this.library);
-  readonly voteDesign = this.library.voteDesign.bind(this.library);
-  readonly removeDesign = this.library.removeDesign.bind(this.library);
-  readonly exportDesignPack = this.library.exportDesignPack.bind(this.library);
-  readonly importDesignPack = this.library.importDesignPack.bind(this.library);
-  readonly saveDesign = this.library.saveDesign.bind(this.library);
-  readonly applyDesign = this.library.applyDesign.bind(this.library);
   readonly removeHistory = this.library.removeHistory.bind(this.library);
   readonly restoreHistory = this.library.restoreHistory.bind(this.library);
   readonly saveHistory = this.library.saveHistory.bind(this.library);
@@ -151,7 +142,6 @@ export class SessionEngine {
 
   constructor(readonly options: EngineOptions) {
     this.history = new HistoryStore(options.dataDir, options.historyCipher);
-    this.designs = new DesignLibraryStore(options.dataDir);
     this.projects = options.projects ?? new ProjectStore(options.dataDir);
   }
 

@@ -96,7 +96,6 @@ ${JSON.stringify(chartCatalog)}
 
 テーマ候補:
 ${JSON.stringify(themeCatalog())}
-preferences.preferredDesignがある場合は、利用者がPCに保存した配色・書体・構図の参考情報です。explicit=trueならその配色・書体を優先し、falseなら投票が多い参考候補として検討します。layoutIdsは内容の関係と文字量が合うページだけに使用し、比較・順序・因果・数式・グラフの意味を変えてまで合わせません。元資料の文章や数値は含まれておらず、他の資料の内容を持ち込む指示ではありません。
 preferences.themeIdがautoなら、用途・内容・希望する雰囲気から1つを選び、outline.themeIdに設定します。指定済みならそのテーマを使います。色を意味の比較に使う場合は全ページで統一します。
 書体候補（特徴・用途・避ける条件）:
 ${JSON.stringify(typographyCatalog())}

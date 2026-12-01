@@ -239,7 +239,6 @@ export class PageRules {
       typographyId: state.settings.typographyId ?? 'auto',
       ...(free ? {} : { preferredTheme: this.engine.preferredTheme }),
       maxSlides: MAX_SLIDES,
-      preferredDesign: this.designGuidance(state),
       ...(template
         ? {
             companyTemplate: {
@@ -255,19 +254,6 @@ export class PageRules {
     };
   }
 
-  /** In free design a saved design is sent only when the user chose it; votes alone do not steer the AI. */
-  private designGuidance(state: SessionState) {
-    const design = state.design;
-    if (this.freeDesign(state) && !state.settings.preferredDesignId) return undefined;
-    return design
-      ? {
-          themeId: design.themeId,
-          typographyId: design.typographyId,
-          ...(this.freeDesign(state) ? {} : { layoutIds: design.layoutIds }),
-          explicit: Boolean(state.settings.preferredDesignId),
-        }
-      : undefined;
-  }
   /** Pages can be shown to the AI as images: an AI-designed deck made through a monthly plan or a local
    * model whose provider takes pictures, and no masking (a picture shows the real names and numbers). */
   canLook(state: SessionState) {
