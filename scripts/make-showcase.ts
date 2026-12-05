@@ -1,5 +1,7 @@
 // Records one creation for the portfolio and the sample experience, made the way the app makes it, in steps
 // with a stop between them so a person picks the direction and reads the pages before the follow-ups:
+//   npx tsx scripts/make-showcase.ts login
+//     signs in to Claude again in the browser the official CLI opens, when the app's connection has expired
 //   npx tsx scripts/make-showcase.ts propose --out <dir> --prompt <file> [--attach <file>]... [--slides 12] [--ai claude]
 //     the three directions and their samples, drawn in PowerPoint (<dir>/proposals.md, <dir>/proposal-N/)
 //   npx tsx scripts/make-showcase.ts make --out <dir> --choose <1-3> [--facts <file>]
@@ -128,6 +130,19 @@ async function draw(drawn: Promise<{ artifactId: string }>, name: string) {
 const seconds = (since: number) => Math.round((Date.now() - since) / 1000);
 const hintLine = (deck: DeckSpec, hint: ReviewHint) =>
   `- ${deck.slides.findIndex(s => s.id === hint.slideId) + 1}枚目 ${hint.severity}${hint.fixed ? '（直した）' : hint.unresolved ? '（直せなかった）' : ''}: ${hint.what}`;
+
+/** The app's connection to Claude signed in again, as 接続 in the settings does (the person signs in). */
+async function login() {
+  const subscriptions = await new SubscriptionManager(path.join(root, 'runtime')).load();
+  console.log((await subscriptions.connect('claude')).message);
+  let status = await subscriptions.refresh('claude');
+  for (let waited = 0; status.state === 'pending' && waited < 300; waited += 5) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    status = await subscriptions.refresh('claude');
+  }
+  console.log(status.state, status.message);
+  subscriptions.dispose();
+}
 
 async function propose() {
   const ai = (arg('ai') ?? 'claude') as SubscriptionService,
@@ -328,6 +343,6 @@ async function exportShowcase() {
   console.log('saved to', to);
 }
 
-const steps: { [name: string]: () => Promise<void> } = { propose, make, revise, export: exportShowcase };
-if (!steps[step]) throw new Error('Steps: propose, make, revise, export.');
+const steps: { [name: string]: () => Promise<void> } = { login, propose, make, revise, export: exportShowcase };
+if (!steps[step]) throw new Error('Steps: login, propose, make, revise, export.');
 await steps[step]();
