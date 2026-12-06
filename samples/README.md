@@ -16,3 +16,5 @@ Claudeを設定した後の入力例:
 
 - `Designer-Extension-A.pptx` と `-B.pptx`：AIを使わずに作った6枚で、同じ内容の配色違いです。SmartArt、グラフ、テキストをPowerPointで編集して試せます。
 - 名前に `v05`〜`v07` が付くもの：0.1.0より前の開発中の番号で作った出力です。docs の書体・配色や図表のカタログから参照しているので残しています。今の版の出力例は [紹介サイトの見本](../portfolio/Designer-Extension-sample.pptx) です。
+
+`portfolio-prompt.txt` は、[紹介サイト](https://runba7776.github.io/DesignerExtention/portfolio/)の12枚を作ったプロンプトです。`scripts/make-showcase.ts` が、アプリと同じ処理で3案と見本を作り、人が選んだ案の12枚と画像での見直し、追加の指示を段階ごとに実行して、サンプル再生の記録（`web/public/showcase/showcase.json`）を書き出します。
